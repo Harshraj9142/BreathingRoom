@@ -1,0 +1,8 @@
+{
+  "name": "breathing-room",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/crowdLayout.test.ts"
+  }
+}
