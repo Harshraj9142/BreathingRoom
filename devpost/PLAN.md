@@ -20,7 +20,7 @@ Who it is for: festival volunteers, event marshals and anyone who goes to big cr
 |---|---|
 | **Design** | Density only makes sense at real scale, so the crowd is life-size around you (draws in the world). Info sits on the thing it's about: the count square on the floor ahead, the card above it. Four big pinch targets, no menus. Everything at 0.6 to 1.6 m, a little below eye level, inside the narrow view. Bright outlines and light text, because the display is additive. Crowd sound tells you what is behind you. |
 | **Technical Implementation** | `CrowdLayout.ts`: pure maths, exact density per square metre, no two bodies overlap, you take one of the slots. It is tested in Node over hundreds of seeds. Planned with the Devpost plan-lens skill, built with CLAD through the Lens Studio MCP, with a LEAF scenario for every done criterion. |
-| **Innovation / Idea** | Nobody has used glasses to train the eye for crowd density. The "aha": at 6 per m², each person gets a 41 × 41 cm tile, while a standing adult takes up an oval about 60 × 30 cm. |
+| **Innovation / Idea** | Nobody has used glasses to train the eye for crowd density. The "aha": at 6 per m², each person gets a tile 50 cm wide and 33 cm deep, while a standing adult takes up an oval about 60 × 30 cm. |
 | **Presentation** | The hook above, then the 1→2→4→6 fill in the first 40 seconds, then the eye test. Every number has a source on screen and in the README. |
 
 ---
@@ -30,7 +30,7 @@ Who it is for: festival volunteers, event marshals and anyone who goes to big cr
 plan-lens asks these one at a time. These are our decisions; answer in your own words.
 
 1. **The idea.** A trainer that lets you stand inside a crowd at real density and then learn to judge density by eye, so volunteers and marshals can spot a dangerous crowd before a crush.
-2. **The spatial moment.** I stand in an empty square. Each pinch fills people in around me at real size: 1, 2, 4, then 6 per square metre. A glowing 1 m square on the floor in front of me shows exactly that many people inside it. At 6, the square is split into six tiles, each 41 cm wide, narrower than the 60 cm a standing adult takes up, and the card says "Jammed so tight you can no longer choose where you go."
+2. **The spatial moment.** I stand in an empty square. Each pinch fills people in around me at real size: 1, 2, 4, then 6 per square metre. A glowing 1 m square on the floor in front of me shows exactly that many people inside it. At 6, the square is split into six tiles, each 50 cm wide and 33 cm deep, narrower than the 60 cm a standing adult takes up, and the card says "Jammed so tight you can no longer choose where you go."
    - Why glasses: on a phone, 6 per m² is a number. Here people stand around me at real size, and I can turn my head and see there is nowhere to step.
 3. **Product or overlay.** A product: a trainer. The crowd is virtual. It never senses, counts or records real people. No stand-in is needed.
 4. **Where things live.**

@@ -1,6 +1,6 @@
 # Build notes: where the first CLAD build stopped
 
-Written 5 Dec 2026, when Lens Studio came back after the restart. Nothing after this point has been run or checked.
+Written 5 Dec 2026, when Lens Studio came back after the restart. Updated the same afternoon: see "Done on 5 Dec (afternoon)" below.
 
 ## State right now
 
@@ -28,43 +28,47 @@ Other places the build departs from the brief (accepted by the plan; change with
 - Rising shows the warning-triangle icon and Danger shows the error-circle icon.
 - In the eye test, "6 / m²" is smaller than the planned 7 cm.
 
-## Still left, in order
+## Done on 5 Dec (afternoon), from the Hackathon chat
 
-### 1. Verify the UI fixes
-- [ ] Recompile (`RecompileTypeScriptTool`), then `RunAndCollectLogsTool`: no errors.
-- [ ] Capture the preview at 1 per m² and in the eye test:
-  - the plates are faint (6 % fill, 10 % edge), not white, with no checkerboard;
-  - the white "Round 1 of 5" and "How dense is the crowd ahead?" text can be read;
-  - the meaning line can be read;
-  - the crowd shows through the card.
-- [ ] One pinch on `MorePeopleButton` moves up exactly one level: 1→2→4→6, checking `LevelNumberText` after each pinch. Before the fix, one pinch jumped 2→6.
-- [ ] Watch for the other symptom seen before the fix: one pinch did nothing until the next one. If it comes back, check the logs for UIKit input gating.
-- [ ] The live scene has an injected `AiPreviewAgent Handler` root. Don't let a `project.save()` write it into `Scene.scene`.
+- **UI fixes verified and committed** (`e50a9de`): faint plates, readable text, one level per pinch.
+- **Ghost presses fixed** (`f2d40f6`). Logs showed one pinch landing twice: a short second press
+  70 to 600 ms after the release, on whatever button was then under the hand. It answered eye-test
+  rounds by itself, started the eye test at 6, and jumped levels (2 to 6, or 1 to 2 to 1).
+  - `UIKitHelpers.ts` now ignores a press that starts within 0.5 s of a button appearing
+    (`REVEAL_ARM_SEC`) or within 0.75 s of the last accepted press (`REPEAT_GAP_SEC`), and logs
+    `BreathingRoom: ignored a press on ...`.
+  - Fewer now always holds its slot (dimmed at 1 per m²), so More people never slides under the hand.
+- **Flow check passed** in the Headless Preview: 1 to 2 to 4 to 6; Test my eye; five rounds with the
+  head reveal, "Right" / "Not quite" and "That was N per m²: ..."; summary text exact; Fewer 6 to 4
+  to 2 to 1; Start again from feel at 4, mid eye test and the summary. Barrier line on in the eye
+  test; murmur volumes 0.1 / 0.25 / 0.55 / 0.85 and fixed in the eye test (from code).
+- **LEAF: 5 of 5 pass** (`b5bbd36`). `Assets/Tests/BreathingRoomDone1..5Scenario.ts`, registered by
+  `BreathingRoomLeafIndex` on the `LeafIndex` scene object. Every done criterion has a test.
 
-### 2. Commit
-- [ ] After the checks above pass and the `.meta` files exist, commit the four UI files and their metas.
-- [ ] Decide which untracked packages to commit: `Leaf.lspkg` is needed for the tests. Probably leave out the AiPreviewAgent helpers, `Bitmoji 3D` and `Plugins/` (or add them to `.gitignore`), and either delete `tempAssetGen/` or ignore it.
+  | Criterion | Result | Measured |
+  |---|---|---|
+  | 1. Levels and count square | pass | square holds 1, 2, 4, 6 = the card |
+  | 2. Danger at 6 | pass | danger colour, exact line, 6 tiles, nearest figure 28.5 cm (snapshot and transforms agree), 215 figures |
+  | 3. Eye test and reveal | pass | 27 figures at 3 per m², nearest 323 cm ahead, heads lit 0, 1, 2, 3 over 1.26 s, "Right" |
+  | 4. Summary | pass | 3 right + 2 wrong gives "3 of 5 right", rule and tip exact |
+  | 5. Start again | pass | from feel at 4, mid eye test and summary: 1 per m², 35 of 35 figures, none leaving |
 
-### 3. Flow check (not yet driven: the preview froze here)
-- [ ] Eye test: answer one round. One 1 m square inside the far crowd lights up, its heads light one by one (350 ms each, with a tick), the verdict reads "Right" or "Not quite" with "That was N per m²: …", the chime or low tone plays, and **Next** appears.
-- [ ] Five rounds, then the summary card shows "N of 5 right", "Count the heads in one square metre." and "Above 4 per m²: stop people coming in."
-- [ ] **Start again** from the summary, from mid eye test and from feel mode at 4: you return to 1 per m² with no figures left over.
-- [ ] **Fewer** steps back down 6→4→2→1.
-- [ ] Barrier line at your feet in the eye test; murmur volume rises with density and stays fixed in the eye test.
-- [ ] Use one hidden preview at a time. Running two hidden previews alongside the audit's captures is when Lens Studio froze.
+- Committed `Leaf.lspkg` and its dependency `Bitmoji 3D.lsc` (LEAF's IK avatar). Ignored the
+  AiPreviewAgent helpers, `Plugins/` (LEAF editor panel), `.virtual-scene.json` and `tempAssetGen/`.
+- The scene was saved with the injected `AiPreviewAgent Handler` deleted first. The preview tools
+  put it back when they run, so before any later save, delete it again and check that
+  `grep -c AiPreviewAgent Assets/Scene.scene` prints 0.
+- `devpost/PLAN.md` now says 50 x 33 cm tiles. `devpost/plan-lens-answers.md` still says 41 cm; it
+  is the record of Harsh's own answers, so it was left as written.
 
-### 4. LEAF tests, one per done criterion
-- [ ] Install or confirm the LEAF package, then write `Assets/Tests/BreathingRoomLeafIndex.ts` and `BreathingRoomDone1..5Scenario.ts`, following `test_contract` in `.clad/steps/plan.json`. Read state from `BreathingRoomMain.getTestSnapshot()` and wait for `snapshot.settled` after every press.
-  1. Start shows "1 / m²" with 1 person in the square. **More people** ×3 reaches 2, 4 and 6, and the people in the square always equal the number on the card.
-  2. At 6: danger colour, the "Jammed so tight…" line, 6 tiles, `minEyeClearanceCm` ≥ 25, plus an independent check over the figure transforms.
-  3. **Test my eye** puts every figure at least 300 cm ahead, with 9 × density figures in the eye-test crowd. Answering lights the heads one by one, and the verdict matches `correctAnswer`.
-  4. Five rounds lead to the summary, with the rule text exact and the score matching `^[0-5] of 5 right$`.
-  5. **Start again** from the summary, mid eye test and feel mode returns to 1 per m², with no figures leaving, no answers or summary showing, and 1 person in the square.
-- [ ] Run them in the preview and record which pass, and which criteria have no test.
-- [ ] Commit the tests.
+### New design notes from the flow check
+- The verdict headline takes the colour of the true density, so "Right" at 5 or 6 per m² shows in
+  danger red and reads like a wrong answer. Option: keep the headline white and colour only the heads.
+- Summary card: "metre." and "coming in." wrap onto their own lines. Widen the text or shorten the lines.
+- "1 / m²" has no source line (`LEVELS[0].source` is empty). Fine if 1 per m² is only the baseline.
 
-### 5. After that
-- [ ] Bring this back to Harsh: the LEAF table, captures, and the two design calls above.
+## Still left
+- [ ] Harsh decides the two design calls above (card inside the crowd at 6; card and answers over the eye-test crowd) and the three new design notes.
 - [ ] Soft items already accepted, with no fix planned: Main and AudioController each have 7 Inspector inputs (CLAD suggests at most 6). The answer range labels ("up to 2", "3 to 4", "5 or more") are typed in rather than derived from `toneFor`.
-- [ ] `devpost/PLAN.md` section 2 still says each person gets "a 41 × 41 cm tile" at 6 per m². The build and the brief now say 50 × 33 cm tiles; fix the wording before the video and README.
+- [x] `devpost/PLAN.md` tile wording fixed to 50 x 33 cm.
 - [ ] Not seen yet: performance at 6 per m², with about 215 figures and up to about 358 for 0.9 s during the cross-fade between levels.
