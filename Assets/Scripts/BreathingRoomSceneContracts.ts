@@ -58,7 +58,7 @@ export const FLOOR_HEIGHTS_CM = { tile: 0.15, oval: 0.25, line: 0.3 };
 
 // ---- Count-square geometry ----
 export const COUNT_SQUARE_SIZE_CM = 100;
-export const FOOTPRINT_OVAL_CM = { w: 60, d: 30 }; // docs/project-plan.md section 9: "approximately 30 by 60 centimetres"
+export const FOOTPRINT_OVAL_CM = { w: 60, d: 30 }; // drawing aid: a rough outline of one standing person, not a sourced figure (docs/project-plan.md section 9)
 export const BARRIER_LINE_CM = { w: 300, d: 1.2, aheadCm: 20 }; // layout frame: centred at (0, aheadCm)
 
 // ---- Audio ----

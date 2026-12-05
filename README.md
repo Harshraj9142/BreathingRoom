@@ -423,7 +423,7 @@ sequenceDiagram
 | [`BreathingRoomState.ts`](Assets/Scripts/BreathingRoomState.ts) | The state machine for feel, eye test and summary, plus every string shown on screen. |
 | [`BreathingRoomMain.ts`](Assets/Scripts/BreathingRoomMain.ts) | Anchors the stage under you, runs the flow, pushes view state into the UI, and exposes `getTestSnapshot()` for LEAF. |
 | [`BreathingRoomCrowdController.ts`](Assets/Scripts/BreathingRoomCrowdController.ts) | The pool of up to 500 figures, levels of detail by distance, motion, the card veil and the touch light. |
-| [`BreathingRoomFloorGuides.ts`](Assets/Scripts/BreathingRoomFloorGuides.ts) | The 1 m count square, one tile per person, the 60 × 30 cm footprint oval and the eye-test barrier line. |
+| [`BreathingRoomFloorGuides.ts`](Assets/Scripts/BreathingRoomFloorGuides.ts) | The 1 m count square, one tile per person, a 60 × 30 cm oval as a rough outline of one standing person (a drawing aid, not a measured figure) and the eye-test barrier line. |
 | [`BreathingRoomEyeTestController.ts`](Assets/Scripts/BreathingRoomEyeTestController.ts) | Places the judged crowd 3 m ahead and lights one square metre's heads one by one. |
 | [`BreathingRoomAudioController.ts`](Assets/Scripts/BreathingRoomAudioController.ts) | The spatial murmur ramped by density, the heartbeat at 4 and 6 per m², and the tick, chime and wrong-answer tone. |
 | `*UI.ts`, [`UIKitHelpers.ts`](Assets/Scripts/UIKitHelpers.ts) | The level card, answer row and summary card, built in TypeScript on UIKit 4.0 and InteractionKit 4.0. |
