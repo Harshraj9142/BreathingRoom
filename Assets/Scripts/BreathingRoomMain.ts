@@ -373,10 +373,13 @@ export class BreathingRoomMain extends BaseScriptComponent {
     return len > 1e-4 ? flat.uniformScale(1 / len) : new vec3(0, 0, -1);
   }
 
-  // The feel-mode card's rectangle as seen from `eye`, from the card's live pose (layout frame).
+  // The feel-mode card's window: its rectangle from the card's live pose, in the layout frame (to
+  // count who it passes through) and in world space (for the figure shader).
   private cardVeil(eye: Eye): CardVeil | null {
     const r = this.levelCard.feelViewRect();
-    const world = this.levelCard.getSceneObject().getTransform().getWorldPosition();
+    const cardTr = this.levelCard.getSceneObject().getTransform();
+    const world = cardTr.getWorldPosition();
+    const rot = cardTr.getWorldRotation();
     const local = this.stageRoot.getTransform().getInvertedWorldTransform().multiplyPoint(world);
     const c = fromStageLocal(local.x, local.z);
     const ahead = c.z - eye.z;
@@ -389,6 +392,9 @@ export class BreathingRoomMain extends BaseScriptComponent {
       halfWidthCm: r.halfWidthCm,
       halfHeightCm: r.halfHeightCm,
       maxAheadCm: CARD_VEIL_MAX_AHEAD_CM,
+      worldCenter: world,
+      worldRight: rot.multiplyVec3(vec3.right()).uniformScale(r.halfWidthCm),
+      worldUp: rot.multiplyVec3(vec3.up()).uniformScale(r.halfHeightCm),
     };
   }
 

@@ -22,7 +22,7 @@ Nodes:
         SortIndex:
           Variable: 0
         Tooltip:
-          String: "Body rim colour (#BFEFFF). Light only: the display is additive."
+          String: "Rim (back-light) colour (#BFEFFF). Keeps overlapping people apart on the additive display."
         UniqueID:
           String: Rim Color
       PositionX: -620
@@ -40,7 +40,7 @@ Nodes:
           ItemIndex: 1
           ItemList: "rgba : rgb"
         Default:
-          Variable: [0.902, 0.973, 1.0, 1.0]
+          Variable: [0.0, 0.0, 0.0, 1.0]
         Group:
           String: Figure
         Output:
@@ -51,7 +51,7 @@ Nodes:
         SortIndex:
           Variable: 1
         Tooltip:
-          String: "Head colour (#E6F8FF); the eye test swaps it for the lit colour."
+          String: "Eye-test reveal colour for the head and hair. Black = not lit (clothes and skin come from vertex colours)."
         UniqueID:
           String: Head Color
       PositionX: -620
@@ -69,7 +69,7 @@ Nodes:
           ItemIndex: 5
           ItemList: "xyzw : rgba : xyz : rgb : xy : x"
         Default:
-          Variable: [0.15, 0.15, 0.15, 0.15]
+          Variable: [0.35, 0.35, 0.35, 0.35]
         EnableMax:
           Variable: true
         EnableMin:
@@ -77,27 +77,27 @@ Nodes:
         Group:
           String: Figure
         Max:
-          Variable: 0.15
+          Variable: 2.0
         Min:
           Variable: 0.0
         Output:
           IOType: 1
           Variable: [0.0, 0.0, 0.0, 0.0]
         ScriptName:
-          String: fillAlpha
+          String: rimStrength
         SortIndex:
           Variable: 2
         Step:
           Variable: 0.009999999776482582
         Title:
-          String: Fill Alpha
+          String: Rim Strength
         Tooltip:
-          String: "Body fill opacity, capped at 0.15 so the crowd never reads as solid."
+          String: "How strong the cool rim light is (heads get 1.6 x)."
       PositionX: -620
       PositionY: 120
       TemplateID: nodes_inputs_parameters_float
       Title1: Float Parameter
-      Title2: Fill Alpha
+      Title2: Rim Strength
     Node3:
       DependencyIndex: 3
       LevelID: 4
@@ -209,6 +209,132 @@ Nodes:
       Title2: Head Start Y
     Node6:
       DependencyIndex: 6
+      LevelID: 9
+      NodeCount: 0
+      NodeType: 1
+      Ports:
+        Channels:
+          ItemIndex: 1
+          ItemList: "rgba : rgb"
+        Default:
+          Variable: [0.0, 0.0, 0.0, 1.0]
+        Group:
+          String: Veil
+        Output:
+          IOType: 1
+          Variable: [0.0, 0.0, 0.0, 0.0]
+        ScriptName:
+          String: veilCenter
+        SortIndex:
+          Variable: 6
+        Tooltip:
+          String: "World centre of the level card (cm, a vector, not a colour)."
+        UniqueID:
+          String: Veil Center
+      PositionX: -620
+      PositionY: 600
+      TemplateID: nodes_inputs_parameters_color
+      Title1: Color Parameter
+      Title2: Veil Center
+    Node7:
+      DependencyIndex: 7
+      LevelID: 10
+      NodeCount: 0
+      NodeType: 1
+      Ports:
+        Channels:
+          ItemIndex: 1
+          ItemList: "rgba : rgb"
+        Default:
+          Variable: [0.0, 0.0, 0.0, 1.0]
+        Group:
+          String: Veil
+        Output:
+          IOType: 1
+          Variable: [0.0, 0.0, 0.0, 0.0]
+        ScriptName:
+          String: veilRight
+        SortIndex:
+          Variable: 7
+        Tooltip:
+          String: "World half-width vector of the card window. Zero = no window."
+        UniqueID:
+          String: Veil Right
+      PositionX: -620
+      PositionY: 720
+      TemplateID: nodes_inputs_parameters_color
+      Title1: Color Parameter
+      Title2: Veil Right
+    Node8:
+      DependencyIndex: 8
+      LevelID: 11
+      NodeCount: 0
+      NodeType: 1
+      Ports:
+        Channels:
+          ItemIndex: 1
+          ItemList: "rgba : rgb"
+        Default:
+          Variable: [0.0, 0.0, 0.0, 1.0]
+        Group:
+          String: Veil
+        Output:
+          IOType: 1
+          Variable: [0.0, 0.0, 0.0, 0.0]
+        ScriptName:
+          String: veilUp
+        SortIndex:
+          Variable: 8
+        Tooltip:
+          String: "World half-height vector of the card window. Zero = no window."
+        UniqueID:
+          String: Veil Up
+      PositionX: -620
+      PositionY: 840
+      TemplateID: nodes_inputs_parameters_color
+      Title1: Color Parameter
+      Title2: Veil Up
+    Node9:
+      DependencyIndex: 9
+      LevelID: 12
+      NodeCount: 0
+      NodeType: 1
+      Ports:
+        Channels:
+          ItemIndex: 5
+          ItemList: "xyzw : rgba : xyz : rgb : xy : x"
+        Default:
+          Variable: [0.1, 0.1, 0.1, 0.1]
+        EnableMax:
+          Variable: true
+        EnableMin:
+          Variable: true
+        Group:
+          String: Veil
+        Max:
+          Variable: 1.0
+        Min:
+          Variable: 0.0
+        Output:
+          IOType: 1
+          Variable: [0.0, 0.0, 0.0, 0.0]
+        ScriptName:
+          String: veilOpacity
+        SortIndex:
+          Variable: 9
+        Step:
+          Variable: 0.009999999776482582
+        Title:
+          String: Veil Opacity
+        Tooltip:
+          String: "Opacity of a person seen through the card window."
+      PositionX: -620
+      PositionY: 960
+      TemplateID: nodes_inputs_parameters_float
+      Title1: Float Parameter
+      Title2: Veil Opacity
+    Node10:
+      DependencyIndex: 10
       LevelID: 7
       NodeCount: 0
       NodeType: 1
@@ -218,34 +344,72 @@ Nodes:
           String: |-
             input_vec3 inRim;
             input_vec3 inHead;
-            input_float inFill;
+            input_float inRimStrength;
             input_float inOpacity;
             input_float inBrightness;
             input_float inHeadStartY;
+            input_vec3 inVeilCenter;
+            input_vec3 inVeilRight;
+            input_vec3 inVeilUp;
+            input_float inVeilOpacity;
             output_vec4 result;
 
             void main()
             {
             	vec3 n = normalize(system.getSurfaceNormalWorldSpace());
-            	vec3 v = normalize(system.getCameraPosition() - system.getSurfacePositionWorldSpace());
-            	float facing = clamp(abs(dot(n, v)), 0.0, 1.0);
-            	float rim = pow(1.0 - facing, 2.0);
+            	vec3 eye = system.getCameraPosition();
+            	vec3 p = system.getSurfacePositionWorldSpace();
+            	vec3 v = normalize(eye - p);
+            	vec3 albedo = system.getSurfaceColor().rgb;
             	float headByY = step(inHeadStartY, system.getSurfacePositionObjectSpace().y);
             	float headByUv = step(0.5, system.getSurfaceUVCoord0().x);
             	float head = max(headByY, headByUv);
-            	float fill = clamp(inFill, 0.0, 0.15);
-            	float bodyAlpha = fill + (1.0 - fill) * rim;
-            	float headAlpha = 0.6 + 0.4 * rim;
-            	vec3 rgb = mix(inRim, inHead, head) * max(inBrightness, 0.0);
-            	float alpha = mix(bodyAlpha, headAlpha, head) * clamp(inOpacity, 0.0, 1.0);
-            	result = vec4(rgb, clamp(alpha, 0.0, 1.0));
+            	// Soft light that follows the viewer: a key from above and in front, sky / ground fill.
+            	vec3 keyDir = normalize(vec3(0.0, 1.0, 0.0) + 0.7 * v);
+            	float key = max(dot(n, keyDir), 0.0);
+            	float sky = 0.5 + 0.5 * n.y;
+            	vec3 light = vec3(0.30, 0.30, 0.32) + vec3(0.16, 0.18, 0.22) * sky + vec3(0.66, 0.63, 0.58) * key;
+            	vec3 rgb = albedo * light;
+            	// Cool rim keeps overlapping people apart on the additive display; stronger on heads.
+            	float facing = clamp(abs(dot(n, v)), 0.0, 1.0);
+            	float rim = pow(1.0 - facing, 3.0);
+            	rgb += inRim * rim * max(inRimStrength, 0.0) * (1.0 + 0.3 * head);
+            	// Eye-test reveal: a non-black inHead lights the head and hair in that colour.
+            	float lit = step(0.001, inHead.r + inHead.g + inHead.b) * head;
+            	vec3 glow = inHead * (0.7 + 0.45 * key) + inHead * rim;
+            	rgb = mix(rgb, glow, lit);
+            	rgb *= max(inBrightness, 0.0);
+            	// Card window: nobody is drawn through the level card's rectangle, so the card reads;
+            	// everyone stays solid elsewhere. Zero veil vectors = no window.
+            	float window = 0.0;
+            	float rr = dot(inVeilRight, inVeilRight);
+            	float uu = dot(inVeilUp, inVeilUp);
+            	if (rr > 1e-4 && uu > 1e-4) {
+            		vec3 d = p - eye;
+            		vec3 nrm = normalize(cross(inVeilRight, inVeilUp));
+            		float denom = dot(d, nrm);
+            		if (abs(denom) > 1e-4) {
+            			float t = dot(inVeilCenter - eye, nrm) / denom;
+            			if (t > 0.0) {
+            				vec3 q = eye + d * t - inVeilCenter;
+            				float a = abs(dot(q, inVeilRight)) / rr;
+            				float b = abs(dot(q, inVeilUp)) / uu;
+            				float m = max(a, b);
+            				// Inside: no colour and no depth, so a nearer person never hides the card.
+            				if (m < 0.9) discard;
+            				window = 1.0 - smoothstep(0.9, 1.0, m); // feathered edge, outside the card
+            			}
+            		}
+            	}
+            	float alpha = clamp(inOpacity, 0.0, 1.0) * mix(1.0, clamp(inVeilOpacity, 0.0, 1.0), window);
+            	result = vec4(rgb, alpha);
             }
         CustomCodeNodeAsset:
           ClassType1: REFUID
           String: ""
         Description:
           ClassType1: TEXT
-          String: "Fresnel rim body (fill alpha <= 0.15) with a light head above headStartY or where UV.x = 1."
+          String: "Lit person: vertex-colour clothes and skin, soft key and sky light, cool rim, head reveal colour above headStartY or where UV.x = 1, and a faded window behind the level card."
         Examples:
           ItemIndex: 0
           ItemList: "Custom : Input/Output/Global Types : Extra Functions : Procedural Execution : Lighting Loop : System Built-In Values/Functions"
@@ -257,17 +421,12 @@ Nodes:
           ItemIndex: 1
           ItemList: "Vertex : Pixel"
         Title:
-          String: Figure Rim
+          String: Figure Person
         UseExternalFile:
           Variable: false
         inBrightness:
           Connection0:
             NodeLevelID: 5
-            PortID: Output
-          Variable: 0.0
-        inFill:
-          Connection0:
-            NodeLevelID: 3
             PortID: Output
           Variable: 0.0
         inHead:
@@ -290,6 +449,31 @@ Nodes:
             NodeLevelID: 1
             PortID: Output
           Variable: [0.0, 0.0, 0.0]
+        inRimStrength:
+          Connection0:
+            NodeLevelID: 3
+            PortID: Output
+          Variable: 0.0
+        inVeilCenter:
+          Connection0:
+            NodeLevelID: 9
+            PortID: Output
+          Variable: [0.0, 0.0, 0.0]
+        inVeilOpacity:
+          Connection0:
+            NodeLevelID: 12
+            PortID: Output
+          Variable: 0.0
+        inVeilRight:
+          Connection0:
+            NodeLevelID: 10
+            PortID: Output
+          Variable: [0.0, 0.0, 0.0]
+        inVeilUp:
+          Connection0:
+            NodeLevelID: 11
+            PortID: Output
+          Variable: [0.0, 0.0, 0.0]
         ngs_Height:
           Variable: 400
         ngs_Version:
@@ -301,11 +485,11 @@ Nodes:
       PositionY: 120
       TemplateID: node_util_custom
       TemplateVersionMinor: 2
-      Title1: Figure Rim
-    Node7:
+      Title1: Figure Person
+    Node11:
       CommentSizeX: 0
       CommentSizeY: 0
-      DependencyIndex: 7
+      DependencyIndex: 11
       LevelID: 8
       NodeCount: 0
       NodeType: 1

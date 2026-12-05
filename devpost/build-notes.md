@@ -95,9 +95,39 @@ Harsh picked the recommended option for all three. Captures: `devpost/captures/`
 LEAF after the pass: 5 of 5 pass. Done2 now also checks that some, but not all, figures are
 veiled. `npm test`: 38 of 38.
 
+## Realistic people (5 Dec evening; Harsh: "insaan real lage")
+
+This changes the brief: it asked for faint capsule figures (fill at most 0.15). Harsh asked for
+people who look real, so the capsules are now procedural people. They stay faceless and virtual.
+
+- **Meshes** (`BreathingRoomFigureMesh.ts`, built at runtime with MeshBuilder, cached per look and
+  level of detail): 16 fixed looks with broad and slim builds, trousers / skirt / kurta, short and
+  long sleeves, short / medium / long hair, 6 skin tones, coloured by vertex colour. Three levels
+  of detail by nearness rank (nearest 40, next 100, the rest). Triangle budget per figure
+  [1500, 760, 320]; at 6 per m² that is about 150k triangles (estimate, not yet measured on a
+  device). Every vertex stays within 2.5 cm of the eye-clearance model, inside its 3 cm margin
+  (Node test).
+- **Shader** (`BreathingRoomFigure.graphShader`): vertex colour under a soft key light and sky
+  fill, a cool rim at 0.35, and the same head reveal colour as before.
+- **Card window** replaces the 20 % ghost band of the design pass. The shader draws nobody
+  through the level card's rectangle (no colour, no depth), and fades people back in across the
+  3 cm margin. LEAF Done2 still counts veiled figures with the same logic test.
+- **Depth and order**: fully shown people write depth, so the people in front hide the people
+  behind them. People draw at render order -10, before every UI panel, so a panel is never painted
+  over by someone standing behind it.
+- **Additive display**: dark hair and dark clothes show as see-through on Specs (and in the
+  preview). Clothes are mostly mid and bright colours for that reason.
+- **Gotcha, cost an hour**: a material keeps the parameter list it had when it was last imported.
+  The graph was briefly invalid during an edit, the `.mat` was reimported at that moment, and the
+  new parameters (`rimStrength`, `veil*`) were then silently ignored at runtime. Fix: list every
+  graph parameter in the `.mat` `Properties`, then check with the Editor API
+  (`passInfos[0].getPropertyNames()`).
+
+`npm test`: 41 of 41. LEAF: 5 of 5.
+
 ## Still left
 - [x] The two design calls and the three design notes: done in the design pass above. "1 / m²"
   still has no source line (baseline level, left as is).
 - [ ] Soft items already accepted, with no fix planned: Main and AudioController each have 7 Inspector inputs (CLAD suggests at most 6). The answer range labels ("up to 2", "3 to 4", "5 or more") are typed in rather than derived from `toneFor`.
 - [x] `devpost/PLAN.md` tile wording fixed to 50 x 33 cm.
-- [ ] Not seen yet: performance at 6 per m², with about 215 figures and up to about 358 for 0.9 s during the cross-fade between levels.
+- [ ] Not seen yet: performance at 6 per m², with about 215 figures (about 150k triangles with the realistic people) and up to about 358 for 0.9 s during the cross-fade between levels.

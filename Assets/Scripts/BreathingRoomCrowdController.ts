@@ -1,35 +1,46 @@
 // BreathingRoomCrowdController.ts
 // Owns: the virtual-figure pool under "CrowdFigures" (created lazily, cap MAX_FIGURES), applying a
 // Layout (new set fills far->near while the old set leaves near->far), idle sway, depth-cue bands,
-// the 64 shared material variants (3 distance bands + 1 veiled band x 8 fade steps x head lit/unlit),
-// the veil over figures between the eye and the level card, head highlight, and
-// live-transform measurements (countInside, measureMinClearanceCm) for LEAF.
-// @inputs: figureMaterial, rimColor, headColor, fillAlpha, fillInMs, riseCm, swayAmpCm.
+// each figure's look (one of FIGURE_LOOKS, fixed by where it stands) and level of detail (by
+// nearness rank), the 48 shared material variants (3 distance bands x 8 fade steps x head
+// lit/unlit), the level card's window through the crowd (a shader cut-out, see CardVeil), head
+// highlight, and live-transform measurements (countInside, measureMinClearanceCm) for LEAF.
+// Fully shown figures write depth, so people hide the people behind them as in a real crowd;
+// fading figures don't.
+// @inputs: figureMaterial, rimColor, rimStrength, fillInMs, riseCm, swayAmpCm.
 // Must not: choose positions (they come only from the Layout it is given), clone a material per
 // figure, add colliders, touch sibling components in onAwake, or count / recognise / track real
-// people. The crowd is virtual. Display is additive: light colours only, fill alpha <= 0.15.
+// people. The crowd is virtual and faceless.
 // size reason: one pool shared by eight public methods, the per-frame fill/leave/sway animation
-// and the 64-variant material cache; splitting it would spread the pool state across files.
+// and the 48-variant material cache; splitting it would spread the pool state across files.
 
 import { Layout, Body, fillOrder } from "./CrowdLayout";
 import { FIGURE, Pt, Eye, fromStageLocal, figureClearanceCm } from "./BreathingRoomGeometry";
 import { clamp01, fillDelaysMs, fadeLevel, riseOffsetCm, swayCm, hash01 } from "./BreathingRoomCrowdMotion";
-import { getFigureMesh } from "./BreathingRoomFigureMesh";
+import { FIGURE_LOOKS, getFigureMesh, lodForRank } from "./BreathingRoomFigureMesh";
 import { figureName, MAX_FIGURES, FIGURE_HEAD_START_Y } from "./BreathingRoomSceneContracts";
 
 const TAG = "[BreathingRoomCrowdController]";
 const STEPS = 8; // fade steps 1..8 (0 = hidden)
-const BANDS = 4;
-// near, middle, far, and "veiled": a figure standing between the eye and the level card is drawn
-// as a ghost so the card stays readable (6 per m² puts a head right behind the number).
-const BAND_BRIGHTNESS = [1.0, 0.85, 0.7, 1.0];
-const BAND_OPACITY = [1.0, 1.0, 1.0, 0.2];
-const VEIL_BAND = 3;
+const BANDS = 3; // near, middle, far: farther people a little dimmer (depth cue)
+const BAND_BRIGHTNESS = [1.0, 0.85, 0.7];
 const FIGURE_HALF_WIDTH_CM = FIGURE.widthCm / 2;
+/**
+ * Opacity of a person at the outer edge of the level card's window. Inside the card's rectangle
+ * the shader draws nobody (no colour, no depth); across the 3 cm margin it fades people back in.
+ */
+const VEIL_OPACITY = 0.1;
+/**
+ * People draw before every UI panel (render order 0), so a panel is never painted over by someone
+ * standing behind it; anyone in front of the level card is cut away by the card window.
+ */
+const FIGURE_RENDER_ORDER = -10;
 
 /**
- * The level card as seen from the eye, for the veil. Layout frame (x right, z ahead, y up from
- * the floor). The card faces the eye; its rectangle is given at its own distance.
+ * The level card's window through the crowd. The shader draws nobody seen through the card's
+ * rectangle (world: centre plus half-size vectors), so the card reads while everyone stays solid
+ * elsewhere. The layout-frame fields only count who the window passes through
+ * (veiledCount, for LEAF): x right, z ahead, y up from the floor; the rectangle at its distance.
  */
 export interface CardVeil {
   eye: Eye;
@@ -38,8 +49,20 @@ export interface CardVeil {
   centerUpCm: number; // card centre height relative to the eye (negative = below)
   halfWidthCm: number; // including any margin
   halfHeightCm: number;
-  maxAheadCm: number; // figures farther ahead than this are left alone
+  maxAheadCm: number; // figures farther ahead than this are not counted
+  worldCenter: vec3;
+  worldRight: vec3; // half-width vector
+  worldUp: vec3; // half-height vector
 }
+// The look and width of whoever stands at a body's spot: fixed by the spot, so a level change
+// that keeps a body in place keeps the same person there.
+function lookFor(body: Body): number {
+  return Math.floor(hash01(Math.round(body.x) * 0.37 + Math.round(body.z) * 1.91 + 11) * FIGURE_LOOKS.length) % FIGURE_LOOKS.length;
+}
+function widthFor(body: Body): number {
+  return 0.94 + 0.06 * hash01(Math.round(body.x) * 1.13 + Math.round(body.z) * 0.71 + 29);
+}
+
 const SWAY_PER_FRAME = 80;
 const ITEM_MS_CAP = 300;
 
@@ -60,7 +83,9 @@ interface Fig {
   z: number;
   band: number;
   heightCm: number;
-  veiled: boolean; // stands between the eye and the level card: drawn with the veiled band
+  look: number; // index into FIGURE_LOOKS
+  lod: number; // level of detail of the mesh it shows
+  veiled: boolean; // the card window passes through this figure (counted, not drawn differently)
   lit: boolean;
   level: number; // fade level currently shown, 0..STEPS
   matIdx: number; // variant currently assigned, -1 none
@@ -72,7 +97,7 @@ interface Fig {
 export class BreathingRoomCrowdController extends BaseScriptComponent {
   @input
   @allowUndefined
-  @hint("Assets/Materials/BreathingRoomFigure.mat: fresnel graph with params rimColor, headColor, fillAlpha, opacity, brightness, headStartY")
+  @hint("Assets/Materials/BreathingRoomFigure.mat: lit-person graph with params rimColor, rimStrength, headColor, opacity, brightness, headStartY")
   figureMaterial: Material;
 
   @input
@@ -80,12 +105,8 @@ export class BreathingRoomCrowdController extends BaseScriptComponent {
   rimColor: vec3 = new vec3(0.749, 0.937, 1.0); // #BFEFFF
 
   @input
-  @widget(new ColorWidget())
-  headColor: vec3 = new vec3(0.902, 0.973, 1.0); // #E6F8FF
-
-  @input
-  @widget(new SliderWidget(0, 0.15, 0.01))
-  fillAlpha: number = 0.15;
+  @widget(new SliderWidget(0, 2, 0.05))
+  rimStrength: number = 0.35;
 
   @input
   @widget(new SliderWidget(300, 2000, 50))
@@ -113,8 +134,7 @@ export class BreathingRoomCrowdController extends BaseScriptComponent {
   private variantsBuilt = false;
   private currentLit: vec4 | null = null;
   private litRgb: vec3 | null = null;
-  private mesh: RenderMesh | null = null;
-  private meshTried = false;
+  private meshOk = true; // false once building a figure mesh has failed: logic-only from then on
   private paramWarned = false;
   private veil: CardVeil | null = null;
 
@@ -169,6 +189,7 @@ export class BreathingRoomCrowdController extends BaseScriptComponent {
       f.z = body.z;
       f.band = dist < 150 ? 0 : dist < 300 ? 1 : 2;
       f.heightCm = heightCm;
+      this.dress(f, lookFor(body), lodForRank(order.length - 1 - r));
       f.veiled = this.isVeiled(f);
       f.lit = false;
       f.state = FILLING;
@@ -176,7 +197,8 @@ export class BreathingRoomCrowdController extends BaseScriptComponent {
       f.startSec = now + (delays[r - skip] || 0) / 1000;
       f.matIdx = -1;
       f.tr.setLocalRotation(quat.angleAxis((body.yawDeg * Math.PI) / 180, vec3.up()));
-      f.tr.setLocalScale(new vec3(1, heightCm / FIGURE.baseHeightCm, 1));
+      const w = widthFor(body); // a little narrower at most: the footprint never grows
+      f.tr.setLocalScale(new vec3(w, heightCm / FIGURE.baseHeightCm, w));
       this.pose(f, 0, now); // sunk and invisible until its delay passes
       f.so.enabled = true;
       this.active.push(f);
@@ -214,20 +236,16 @@ export class BreathingRoomCrowdController extends BaseScriptComponent {
   }
 
   /**
-   * Ghost every active figure that stands between the eye and the level card (null: none).
-   * Figures keep their positions; only their material band changes.
+   * Open the level card's window through the crowd (null: none). Figures keep their positions
+   * and materials; the shared materials cut away whoever is seen through the card.
    */
   setCardVeil(veil: CardVeil | null): void {
     this.veil = veil;
-    for (const f of this.active) {
-      const v = this.isVeiled(f);
-      if (v === f.veiled) continue;
-      f.veiled = v;
-      this.setLevel(f, f.level, true);
-    }
+    for (const f of this.active) f.veiled = this.isVeiled(f);
+    this.applyWindow();
   }
 
-  /** Active figures currently drawn as ghosts in front of the card (for LEAF and logs). */
+  /** Active figures the card window passes through, up to maxAheadCm (for LEAF and logs). */
   veiledCount(): number {
     let n = 0;
     for (const f of this.active) if (f.veiled) n++;
@@ -384,13 +402,12 @@ export class BreathingRoomCrowdController extends BaseScriptComponent {
 
   private setLevel(f: Fig, level: number, force: boolean): void {
     f.level = level;
-    const canRender = this.variants.length > 0 && this.mesh !== null;
+    const canRender = this.variants.length > 0 && this.meshOk;
     if (level <= 0 || !canRender) {
       if (f.rmv.enabled) f.rmv.enabled = false;
       return;
     }
-    const band = f.veiled ? VEIL_BAND : f.band;
-    const idx = ((band * STEPS) + (level - 1)) * 2 + (f.lit ? 1 : 0);
+    const idx = ((f.band * STEPS) + (level - 1)) * 2 + (f.lit ? 1 : 0);
     if (force || idx !== f.matIdx) {
       f.rmv.mainMaterial = this.variants[idx];
       f.matIdx = idx;
@@ -422,8 +439,7 @@ export class BreathingRoomCrowdController extends BaseScriptComponent {
     const so = global.scene.createSceneObject(figureName(i));
     so.setParent(this.getSceneObject());
     const rmv = so.createComponent("Component.RenderMeshVisual") as RenderMeshVisual;
-    const mesh = this.figureMesh();
-    if (mesh) rmv.mesh = mesh;
+    rmv.setRenderOrder(FIGURE_RENDER_ORDER);
     rmv.enabled = false;
     const f: Fig = {
       so,
@@ -437,6 +453,8 @@ export class BreathingRoomCrowdController extends BaseScriptComponent {
       z: 0,
       band: 2,
       heightCm: FIGURE.baseHeightCm,
+      look: -1,
+      lod: -1,
       veiled: false,
       lit: false,
       level: 0,
@@ -448,40 +466,60 @@ export class BreathingRoomCrowdController extends BaseScriptComponent {
     return f;
   }
 
-  private figureMesh(): RenderMesh | null {
-    if (!this.meshTried) {
-      this.meshTried = true;
-      try {
-        this.mesh = getFigureMesh();
-      } catch (e) {
-        print(TAG + " ERROR: getFigureMesh() failed (" + e + "). Running logic-only.");
-        this.mesh = null;
-      }
+  // Give the figure its look at this level of detail (meshes are shared and built on first use).
+  private dress(f: Fig, look: number, lod: number): void {
+    if (f.look === look && f.lod === lod) return;
+    f.look = look;
+    f.lod = lod;
+    if (!this.meshOk) return;
+    try {
+      f.rmv.mesh = getFigureMesh(look, lod);
+    } catch (e) {
+      print(TAG + " ERROR: getFigureMesh(" + look + ", " + lod + ") failed (" + e + "). Running logic-only.");
+      this.meshOk = false;
     }
-    return this.mesh;
   }
 
   // ---- Shared material variants ----
 
   private buildVariants(): void {
     this.variantsBuilt = true;
-    if (!this.litRgb) this.litRgb = this.headColor;
+    if (!this.litRgb) this.litRgb = new vec3(1, 1, 1);
     if (!this.figureMaterial) return; // error already printed in onAwake
-    const fill = Math.min(0.15, this.fillAlpha);
+    const notLit = new vec3(0, 0, 0); // the shader lights the head only for a non-black headColor
     for (let band = 0; band < BANDS; band++) {
       for (let fade = 1; fade <= STEPS; fade++) {
         for (let lit = 0; lit < 2; lit++) {
           const m = this.figureMaterial.clone();
           const p = m.mainPass;
           this.setParam(p, "rimColor", this.rimColor);
-          this.setParam(p, "headColor", lit ? this.litRgb : this.headColor);
-          this.setParam(p, "fillAlpha", fill);
-          this.setParam(p, "opacity", (fade / STEPS) * BAND_OPACITY[band]);
+          this.setParam(p, "rimStrength", this.rimStrength);
+          this.setParam(p, "headColor", lit ? this.litRgb : notLit);
+          this.setParam(p, "opacity", fade / STEPS);
           this.setParam(p, "brightness", BAND_BRIGHTNESS[band]);
           this.setParam(p, "headStartY", FIGURE_HEAD_START_Y);
+          this.setParam(p, "veilOpacity", VEIL_OPACITY);
+          // Solid people hide whoever stands behind them; half-faded people don't.
+          this.setParam(p, "depthWrite", fade === STEPS);
           this.variants.push(m); // index = (band * 8 + (fade - 1)) * 2 + lit
         }
       }
+    }
+    this.applyWindow();
+  }
+
+  // Push the card window to every shared material (zero vectors switch it off).
+  private applyWindow(): void {
+    const v = this.veil;
+    const zero = new vec3(0, 0, 0);
+    const center = v ? v.worldCenter : zero;
+    const right = v ? v.worldRight : zero;
+    const up = v ? v.worldUp : zero;
+    for (const m of this.variants) {
+      const p = m.mainPass;
+      this.setParam(p, "veilCenter", center);
+      this.setParam(p, "veilRight", right);
+      this.setParam(p, "veilUp", up);
     }
   }
 
