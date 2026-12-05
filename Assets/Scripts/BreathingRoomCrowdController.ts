@@ -1,14 +1,15 @@
 // BreathingRoomCrowdController.ts
 // Owns: the virtual-figure pool under "CrowdFigures" (created lazily, cap MAX_FIGURES), applying a
 // Layout (new set fills far->near while the old set leaves near->far), idle sway, depth-cue bands,
-// the 48 shared material variants (3 bands x 8 fade steps x head lit/unlit), head highlight, and
+// the 64 shared material variants (3 distance bands + 1 veiled band x 8 fade steps x head lit/unlit),
+// the veil over figures between the eye and the level card, head highlight, and
 // live-transform measurements (countInside, measureMinClearanceCm) for LEAF.
 // @inputs: figureMaterial, rimColor, headColor, fillAlpha, fillInMs, riseCm, swayAmpCm.
 // Must not: choose positions (they come only from the Layout it is given), clone a material per
 // figure, add colliders, touch sibling components in onAwake, or count / recognise / track real
 // people. The crowd is virtual. Display is additive: light colours only, fill alpha <= 0.15.
 // size reason: one pool shared by eight public methods, the per-frame fill/leave/sway animation
-// and the 48-variant material cache; splitting it would spread the pool state across files.
+// and the 64-variant material cache; splitting it would spread the pool state across files.
 
 import { Layout, Body, fillOrder } from "./CrowdLayout";
 import { FIGURE, Pt, Eye, fromStageLocal, figureClearanceCm } from "./BreathingRoomGeometry";
@@ -18,8 +19,27 @@ import { figureName, MAX_FIGURES, FIGURE_HEAD_START_Y } from "./BreathingRoomSce
 
 const TAG = "[BreathingRoomCrowdController]";
 const STEPS = 8; // fade steps 1..8 (0 = hidden)
-const BANDS = 3;
-const BAND_BRIGHTNESS = [1.0, 0.85, 0.7]; // near, middle, far
+const BANDS = 4;
+// near, middle, far, and "veiled": a figure standing between the eye and the level card is drawn
+// as a ghost so the card stays readable (6 per m² puts a head right behind the number).
+const BAND_BRIGHTNESS = [1.0, 0.85, 0.7, 1.0];
+const BAND_OPACITY = [1.0, 1.0, 1.0, 0.2];
+const VEIL_BAND = 3;
+const FIGURE_HALF_WIDTH_CM = FIGURE.widthCm / 2;
+
+/**
+ * The level card as seen from the eye, for the veil. Layout frame (x right, z ahead, y up from
+ * the floor). The card faces the eye; its rectangle is given at its own distance.
+ */
+export interface CardVeil {
+  eye: Eye;
+  aheadCm: number; // card distance ahead of the eye
+  centerRightCm: number; // card centre to the right of the eye
+  centerUpCm: number; // card centre height relative to the eye (negative = below)
+  halfWidthCm: number; // including any margin
+  halfHeightCm: number;
+  maxAheadCm: number; // figures farther ahead than this are left alone
+}
 const SWAY_PER_FRAME = 80;
 const ITEM_MS_CAP = 300;
 
@@ -39,6 +59,8 @@ interface Fig {
   x: number; // rest position, layout frame
   z: number;
   band: number;
+  heightCm: number;
+  veiled: boolean; // stands between the eye and the level card: drawn with the veiled band
   lit: boolean;
   level: number; // fade level currently shown, 0..STEPS
   matIdx: number; // variant currently assigned, -1 none
@@ -94,6 +116,7 @@ export class BreathingRoomCrowdController extends BaseScriptComponent {
   private mesh: RenderMesh | null = null;
   private meshTried = false;
   private paramWarned = false;
+  private veil: CardVeil | null = null;
 
   onAwake(): void {
     if (!this.figureMaterial) {
@@ -145,6 +168,8 @@ export class BreathingRoomCrowdController extends BaseScriptComponent {
       f.x = body.x;
       f.z = body.z;
       f.band = dist < 150 ? 0 : dist < 300 ? 1 : 2;
+      f.heightCm = heightCm;
+      f.veiled = this.isVeiled(f);
       f.lit = false;
       f.state = FILLING;
       f.fromT = 0;
@@ -186,6 +211,27 @@ export class BreathingRoomCrowdController extends BaseScriptComponent {
       f.lit = false;
     }
     this.setLevel(f, f.level, true);
+  }
+
+  /**
+   * Ghost every active figure that stands between the eye and the level card (null: none).
+   * Figures keep their positions; only their material band changes.
+   */
+  setCardVeil(veil: CardVeil | null): void {
+    this.veil = veil;
+    for (const f of this.active) {
+      const v = this.isVeiled(f);
+      if (v === f.veiled) continue;
+      f.veiled = v;
+      this.setLevel(f, f.level, true);
+    }
+  }
+
+  /** Active figures currently drawn as ghosts in front of the card (for LEAF and logs). */
+  veiledCount(): number {
+    let n = 0;
+    for (const f of this.active) if (f.veiled) n++;
+    return n;
   }
 
   isSettled(): boolean {
@@ -317,6 +363,25 @@ export class BreathingRoomCrowdController extends BaseScriptComponent {
     f.tr.setLocalPosition(new vec3(f.x + s.dx, riseY, -(f.z + s.dz)));
   }
 
+  // Does the figure's silhouette (rest pose: 45 cm wide, feet to head) overlap the card's
+  // rectangle as seen from the eye? Compared as tangents: offset / distance ahead.
+  private isVeiled(f: Fig): boolean {
+    const v = this.veil;
+    if (!v) return false;
+    const dz = f.z - v.eye.z;
+    if (dz <= 1 || dz > v.maxAheadCm) return false;
+    const cardLeft = (v.centerRightCm - v.halfWidthCm) / v.aheadCm;
+    const cardRight = (v.centerRightCm + v.halfWidthCm) / v.aheadCm;
+    const figLeft = (f.x - FIGURE_HALF_WIDTH_CM - v.eye.x) / dz;
+    const figRight = (f.x + FIGURE_HALF_WIDTH_CM - v.eye.x) / dz;
+    if (figRight <= cardLeft || figLeft >= cardRight) return false;
+    const cardBottom = (v.centerUpCm - v.halfHeightCm) / v.aheadCm;
+    const cardTop = (v.centerUpCm + v.halfHeightCm) / v.aheadCm;
+    const figBottom = (0 - v.eye.y) / dz;
+    const figTop = (f.heightCm - v.eye.y) / dz;
+    return figTop > cardBottom && figBottom < cardTop;
+  }
+
   private setLevel(f: Fig, level: number, force: boolean): void {
     f.level = level;
     const canRender = this.variants.length > 0 && this.mesh !== null;
@@ -324,7 +389,8 @@ export class BreathingRoomCrowdController extends BaseScriptComponent {
       if (f.rmv.enabled) f.rmv.enabled = false;
       return;
     }
-    const idx = ((f.band * STEPS) + (level - 1)) * 2 + (f.lit ? 1 : 0);
+    const band = f.veiled ? VEIL_BAND : f.band;
+    const idx = ((band * STEPS) + (level - 1)) * 2 + (f.lit ? 1 : 0);
     if (force || idx !== f.matIdx) {
       f.rmv.mainMaterial = this.variants[idx];
       f.matIdx = idx;
@@ -370,6 +436,8 @@ export class BreathingRoomCrowdController extends BaseScriptComponent {
       x: 0,
       z: 0,
       band: 2,
+      heightCm: FIGURE.baseHeightCm,
+      veiled: false,
       lit: false,
       level: 0,
       matIdx: -1,
@@ -408,7 +476,7 @@ export class BreathingRoomCrowdController extends BaseScriptComponent {
           this.setParam(p, "rimColor", this.rimColor);
           this.setParam(p, "headColor", lit ? this.litRgb : this.headColor);
           this.setParam(p, "fillAlpha", fill);
-          this.setParam(p, "opacity", fade / STEPS);
+          this.setParam(p, "opacity", (fade / STEPS) * BAND_OPACITY[band]);
           this.setParam(p, "brightness", BAND_BRIGHTNESS[band]);
           this.setParam(p, "headStartY", FIGURE_HEAD_START_Y);
           this.variants.push(m); // index = (band * 8 + (fade - 1)) * 2 + lit

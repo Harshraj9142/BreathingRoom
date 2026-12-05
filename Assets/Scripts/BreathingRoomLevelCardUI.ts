@@ -3,9 +3,11 @@
 // One card, three states, all pushed by the caller (passive view):
 //   feel     - density number in the level accent, accent bar, meaning line (holds,
 //              then fades), source, and the Fewer / More people / Test my eye row.
-//   prompt   - eye-test round + prompt + source (all text in the card's top ~19 cm,
-//              because the nearer answer row covers the lower part).
+//   prompt   - eye-test round + prompt + source (all text in the card's top ~19 cm).
 //   verdict  - round + verdict headline in the pushed accent + detail + source.
+// In the eye-test states the card hides its plate, so only its text shows, in the band between
+// the judged crowd's heads and the answer row (EYE_TEST_BELOW_EYE_CM); feel mode puts the plate
+// back and the card at aheadCm / belowEyeCm.
 // "Start again" sits top-right in every state. The module holds no domain state: it
 // renders the strings and colours it is given and reports button intent as events.
 // It does own the meaning-line timing (hold meaningHoldSec, fade over meaningFadeSec).
@@ -22,7 +24,7 @@ import Event, {PublicApi} from "InteractionKit.lspkg/Utils/Event"
 import {placeFacingEye, positiveOr, setItemShown, setTextColor, TEXT_PRIMARY, TEXT_SECONDARY} from "./UIKitHelpers"
 import {copyColor, LevelCardAnimator, restingBarColor} from "./BreathingRoomLevelCardAnimator"
 import type {CardIcons, CardTree} from "./BreathingRoomLevelCardTree"
-import {buildLevelCardTree, HEADER_EYE_H, HEADER_FEEL_H, setHeaderHeight} from "./BreathingRoomLevelCardTree"
+import {buildLevelCardTree, CARD_H_CM, CARD_W_CM, HEADER_EYE_H, HEADER_FEEL_H, setHeaderHeight} from "./BreathingRoomLevelCardTree"
 
 // ─── Defaults for numeric @inputs (a serialized-unset input arrives as 0) ─────
 
@@ -32,6 +34,25 @@ const DEFAULT_MEANING_HOLD_SEC = 6
 const DEFAULT_COLOR_TRANSITION_MS = 400
 const DEFAULT_MEANING_FADE_SEC = 0.8
 const DEFAULT_PULSE_SEC = 1.2
+
+/**
+ * Eye test: card centre this far below the eye, at aheadCm. With no plate only the text shows,
+ * and it fills the card's top ~19 cm: at 100 cm that is about -3.7° to -14.6°. So it sits
+ * between the judged crowd's heads (3-6 m ahead, -3° and up) and the answer row (80 cm ahead,
+ * -14.7° and down), and covers bodies only, never a head that has to be counted.
+ */
+const EYE_TEST_BELOW_EYE_CM = 22
+
+/** Margin around the card for the crowd veil, cm. */
+const VEIL_MARGIN_CM = 3
+
+/** The card's footprint in the view, for the crowd veil (feel mode only). */
+export interface CardViewRect {
+  aheadCm: number
+  centerUpCm: number
+  halfWidthCm: number
+  halfHeightCm: number
+}
 
 type CardMode = "none" | "feel" | "prompt" | "verdict"
 
@@ -98,6 +119,11 @@ export class BreathingRoomLevelCardUI extends BaseScriptComponent {
   private canMore = true
   private canTestEye = false
 
+  // Last pose from placeInFront, reused when the mode moves the card.
+  private placedEye: vec3 | null = null
+  private placedForward: vec3 | null = null
+  private placedEyeTest = false
+
   // ─── Lifecycle ────────────────────────────────────────────────────────────
 
   onAwake(): void {
@@ -132,13 +158,19 @@ export class BreathingRoomLevelCardUI extends BaseScriptComponent {
 
   /** Pose the card ahead of the eye, facing it. Never changes visibility. */
   public placeInFront(eye: vec3, forward: vec3): void {
-    placeFacingEye(
-      this.sceneObject,
-      eye,
-      forward,
-      positiveOr(this.aheadCm, DEFAULT_AHEAD_CM),
-      positiveOr(this.belowEyeCm, DEFAULT_BELOW_EYE_CM)
-    )
+    this.placedEye = eye
+    this.placedForward = forward
+    this.applyPose()
+  }
+
+  /** Where the feel-mode card sits in the view (the crowd ghosts figures in front of it). */
+  public feelViewRect(): CardViewRect {
+    return {
+      aheadCm: positiveOr(this.aheadCm, DEFAULT_AHEAD_CM),
+      centerUpCm: -positiveOr(this.belowEyeCm, DEFAULT_BELOW_EYE_CM),
+      halfWidthCm: CARD_W_CM / 2 + VEIL_MARGIN_CM,
+      halfHeightCm: CARD_H_CM / 2 + VEIL_MARGIN_CM
+    }
   }
 
   /** Show or hide the whole panel (one host). */
@@ -245,6 +277,28 @@ export class BreathingRoomLevelCardUI extends BaseScriptComponent {
     this.ui.shell.host.enabled = this.visible
   }
 
+  /** Feel pose or eye-test pose (text between the heads and the answers), from the last placeInFront. */
+  private applyPose(): void {
+    if (!this.placedEye || !this.placedForward) return
+    const eyeTest = this.mode === "prompt" || this.mode === "verdict"
+    this.placedEyeTest = eyeTest
+    const ahead = positiveOr(this.aheadCm, DEFAULT_AHEAD_CM)
+    const below = eyeTest ? EYE_TEST_BELOW_EYE_CM : positiveOr(this.belowEyeCm, DEFAULT_BELOW_EYE_CM)
+    placeFacingEye(this.sceneObject, this.placedEye, this.placedForward, ahead, below)
+  }
+
+  /** Eye test: no plate, so the empty lower part of the card never veils the crowd. */
+  private setPlateShown(shown: boolean): void {
+    if (!this.ui) return
+    const backing = this.ui.shell.backing.sceneObject
+    if (backing.enabled !== shown) backing.enabled = shown
+  }
+
+  private enterLayout(eyeTest: boolean): void {
+    this.setPlateShown(!eyeTest)
+    if (this.placedEyeTest !== eyeTest) this.applyPose()
+  }
+
   private renderFeel(animated: boolean, startMeaningHold: boolean): void {
     const ui = this.ui
     const anim = this.anim
@@ -253,6 +307,7 @@ export class BreathingRoomLevelCardUI extends BaseScriptComponent {
     anim.cancelPulse()
     anim.cancelMeaningFade()
 
+    this.enterLayout(false)
     setHeaderHeight(ui, HEADER_FEEL_H)
     setItemShown(ui.round.item, false)
     setItemShown(ui.number.item, true)
@@ -293,6 +348,7 @@ export class BreathingRoomLevelCardUI extends BaseScriptComponent {
     anim.cancelPulse()
     anim.cancelMeaningFade()
 
+    this.enterLayout(true)
     setHeaderHeight(ui, HEADER_EYE_H)
     setItemShown(ui.number.item, false)
     ui.round.text.text = this.pushedRound
@@ -323,6 +379,7 @@ export class BreathingRoomLevelCardUI extends BaseScriptComponent {
     anim.cancelPulse()
     anim.cancelMeaningFade()
 
+    this.enterLayout(true)
     setHeaderHeight(ui, HEADER_EYE_H)
     setItemShown(ui.number.item, false)
     ui.round.text.text = this.pushedRound

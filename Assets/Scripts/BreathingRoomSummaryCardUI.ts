@@ -51,6 +51,28 @@ const BUTTON_H = 6.5
 const BUTTON_ICON_CM = 2.4
 const START_AGAIN_LABEL = "Start again"
 
+/**
+ * The tip and the rule are one line too long for the card at body size, and wrapping left
+ * one word alone on the second line ("metre.", "coming in."). Break them on purpose instead:
+ * after a colon when there is one ("Above 4 per m²:" / "stop people coming in."), otherwise
+ * at the space nearest the middle. Short text stays on one line.
+ */
+const ONE_LINE_MAX_CHARS = 28
+
+export function twoLines(text: string): string {
+  const t = text.trim()
+  if (t.length <= ONE_LINE_MAX_CHARS || t.indexOf("\n") >= 0) return t
+  const colon = t.indexOf(": ")
+  if (colon > 0 && colon < t.length - 2) return t.slice(0, colon + 1) + "\n" + t.slice(colon + 2)
+  const mid = t.length / 2
+  let best = -1
+  for (let i = 0; i < t.length; i++) {
+    if (t[i] !== " ") continue
+    if (best < 0 || Math.abs(i - mid) < Math.abs(best - mid)) best = i
+  }
+  return best < 0 ? t : t.slice(0, best) + "\n" + t.slice(best + 1)
+}
+
 interface SummaryContent {
   score: string
   tip: string
@@ -218,8 +240,8 @@ export class BreathingRoomSummaryCardUI extends BaseScriptComponent {
     const c = this.content
     if (c) {
       if (this.scoreText) this.scoreText.text = c.score ?? ""
-      if (this.tipText) this.tipText.text = c.tip ?? ""
-      if (this.ruleText) this.ruleText.text = c.rule ?? ""
+      if (this.tipText) this.tipText.text = twoLines(c.tip ?? "")
+      if (this.ruleText) this.ruleText.text = twoLines(c.rule ?? "")
       if (this.sourceText) this.sourceText.text = c.source ?? ""
     }
     this.applyVisible()

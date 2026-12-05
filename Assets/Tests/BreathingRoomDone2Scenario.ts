@@ -1,6 +1,7 @@
 // Done criterion 2: at 6 per m² the card turns danger colour and reads "Jammed so tight you can no
 // longer choose where you go", the square splits into six tiles, and no figure is closer than 25 cm
 // to my eyes (snapshot, plus an independent pass over the live Figure_* transforms).
+// Also checks the veil: some figures, never all, are ghosted so the card in front stays readable.
 
 import {DefaultLeafInteractor} from "Leaf.lspkg/Interactors/interactor/DefaultLeafInteractor"
 import {Scenario} from "Leaf.lspkg/Scenarios/scenario/Scenario"
@@ -60,5 +61,10 @@ export class BreathingRoomDone2Scenario extends Scenario {
         " cm (" + m.name + "), figures " + figs.length
     )
     expect(m.cm >= CLEARANCE_MIN_CM).toBe(true)
+
+    // The card stays readable: the people standing between the eyes and the card are ghosted.
+    print("[LEAF] Done2 veiled figures: " + s.veiledFigures + " of " + s.activeFigures)
+    expect(s.veiledFigures > 0).toBe(true)
+    expect(s.veiledFigures < s.activeFigures).toBe(true)
   }
 }

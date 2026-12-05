@@ -41,6 +41,7 @@ import {
 } from "./BreathingRoomGeometry";
 import { BreathingRoomSnapshot } from "./BreathingRoomSceneContracts";
 import { BreathingRoomCrowdController } from "./BreathingRoomCrowdController";
+import type { CardVeil } from "./BreathingRoomCrowdController";
 import { BreathingRoomFloorGuides } from "./BreathingRoomFloorGuides";
 import { BreathingRoomAudioController } from "./BreathingRoomAudioController";
 import { BreathingRoomEyeTestController } from "./BreathingRoomEyeTestController";
@@ -49,6 +50,10 @@ import { BreathingRoomEyeTestAnswersUI } from "./BreathingRoomEyeTestAnswersUI";
 import { BreathingRoomSummaryCardUI } from "./BreathingRoomSummaryCardUI";
 
 const NO_FIGURE_CLEARANCE_CM = 9999;
+// Only people this close (cm ahead of the eye) are ghosted in front of the card: the near rows
+// are what cover it; farther ones are small and already dimmed by their distance band.
+const CARD_VEIL_MAX_AHEAD_CM = 200;
+const VERDICT_COLOR = new vec4(1, 1, 1, 1); // text-primary #FFFFFF
 const ANCHOR_AFTER_FRAMES = 2; // the tracking pose is valid once the first frame has rendered
 
 @component
@@ -260,6 +265,8 @@ export class BreathingRoomMain extends BaseScriptComponent {
     this.levelCard.showLevel(numberText(d), level.line, level.source, color);
     this.levelCard.setFeelButtons(this.state.canFewer(), this.state.canMore(), this.state.canTestEye());
     if (level.tone === "danger") this.levelCard.pulseAccent();
+    // After showLevel: coming back from the eye test, the card only returns to its feel pose there.
+    this.crowd.setCardVeil(this.cardVeil(eye)); // ghost the people between the eyes and the card
 
     this.feelLayout = layout;
     this.feelCell = cell;
@@ -270,6 +277,7 @@ export class BreathingRoomMain extends BaseScriptComponent {
     this.state.startEyeTest(this.makeSeed());
     this.feelLayout = null;
     this.feelCell = null;
+    this.crowd.setCardVeil(null); // the judged crowd is never veiled
     this.audio.setMurmurEyeTest(); // fixed volume: the sound must not give the answer away
     this.eyeTestAnswers.setVisible(true);
     this.answersVisible = true;
@@ -295,11 +303,13 @@ export class BreathingRoomMain extends BaseScriptComponent {
     this.eyeTest.reveal(color, () => {
       if (generation !== this.generation || this.state.mode !== "eyeTest") return;
       this.state.finishReveal();
+      // White headline: in the tone colour, "Right" at 5-6 per m² read as a red (wrong) answer.
+      // The tone colour stays on the lit heads.
       this.levelCard.showEyeTestVerdict(
         verdictHeadline(result.correct),
         verdictDetail(result.density),
         sourceForTone(tone),
-        color,
+        VERDICT_COLOR,
       );
       if (result.correct) this.audio.playRight();
       else this.audio.playWrong();
@@ -363,6 +373,25 @@ export class BreathingRoomMain extends BaseScriptComponent {
     return len > 1e-4 ? flat.uniformScale(1 / len) : new vec3(0, 0, -1);
   }
 
+  // The feel-mode card's rectangle as seen from `eye`, from the card's live pose (layout frame).
+  private cardVeil(eye: Eye): CardVeil | null {
+    const r = this.levelCard.feelViewRect();
+    const world = this.levelCard.getSceneObject().getTransform().getWorldPosition();
+    const local = this.stageRoot.getTransform().getInvertedWorldTransform().multiplyPoint(world);
+    const c = fromStageLocal(local.x, local.z);
+    const ahead = c.z - eye.z;
+    if (!(ahead > 1)) return null;
+    return {
+      eye,
+      aheadCm: ahead,
+      centerRightCm: c.x - eye.x,
+      centerUpCm: local.y - eye.y,
+      halfWidthCm: r.halfWidthCm,
+      halfHeightCm: r.halfHeightCm,
+      maxAheadCm: CARD_VEIL_MAX_AHEAD_CM,
+    };
+  }
+
   // The camera in the layout frame (x right, z ahead, y = height above the assumed floor).
   private eyeInLayout(): Eye {
     const world = this.cameraObject.getTransform().getWorldPosition();
@@ -417,6 +446,7 @@ export class BreathingRoomMain extends BaseScriptComponent {
       countSquareMeasured: ready && cell ? this.crowd.countInside(cell.centerX, cell.centerZ, CELL_CM) : 0,
       tilesShown: ready ? this.floor.tilesShown() : 0,
       minEyeClearanceCm: ready && this.anchored ? this.crowd.measureMinClearanceCm(this.eyeInLayout()) : NO_FIGURE_CLEARANCE_CM,
+      veiledFigures: ready ? this.crowd.veiledCount() : 0,
       eyeRound: inFeel ? 0 : s.round + 1,
       eyeRoundCount: s.roundCount,
       eyeDensity: inFeel ? 0 : s.roundDensity(),

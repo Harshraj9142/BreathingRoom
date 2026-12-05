@@ -95,6 +95,7 @@ export interface BreathingRoomSnapshot {
   countSquareMeasured: number; // feel: live figure transforms inside the count square; else 0
   tilesShown: number;
   minEyeClearanceCm: number; // live, conservative model; 9999 when no figure is shown
+  veiledFigures: number; // active figures drawn as ghosts between the eye and the level card
   eyeRound: number; // 1-based round number in eyeTest/summary; 0 in feel
   eyeRoundCount: number;
   eyeDensity: number; // current round density; 0 in feel

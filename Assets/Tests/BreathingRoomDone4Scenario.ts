@@ -35,8 +35,10 @@ export class BreathingRoomDone4Scenario extends Scenario {
     expect(s.activeFigures).toBe(0)
     expect(enabled("SummaryStartAgainButton")).toBe(true)
 
-    expect(text("SummaryRuleText")).toBe("Above 4 per m²: stop people coming in.")
-    expect(text("SummaryTipText")).toBe("Count the heads in one square metre.")
+    // The card breaks each line in two on purpose; the words must be exactly the rule.
+    const oneLine = (t: string) => t.replace(/\s+/g, " ")
+    expect(oneLine(text("SummaryRuleText"))).toBe("Above 4 per m²: stop people coming in.")
+    expect(oneLine(text("SummaryTipText"))).toBe("Count the heads in one square metre.")
     const score = text("SummaryScoreText")
     expect(/^[0-5] of 5 right$/.test(score)).toBe(true)
     expect(s.score - score0).toBe(right)

@@ -1,6 +1,6 @@
 # Build notes: where the first CLAD build stopped
 
-Written 5 Dec 2026, when Lens Studio came back after the restart. Updated the same afternoon: see "Done on 5 Dec (afternoon)" below.
+Written 5 Dec 2026, when Lens Studio came back after the restart. Updated the same afternoon: see "Done on 5 Dec (afternoon)" and "Design pass on 5 Dec" below.
 
 ## State right now
 
@@ -67,8 +67,37 @@ Other places the build departs from the brief (accepted by the plan; change with
 - Summary card: "metre." and "coming in." wrap onto their own lines. Widen the text or shorten the lines.
 - "1 / m²" has no source line (`LEVELS[0].source` is empty). Fine if 1 per m² is only the baseline.
 
+## Design pass on 5 Dec (Harsh: "teeno salah wala karo")
+
+Harsh picked the recommended option for all three. Captures: `devpost/captures/` (before:
+`feel-6-per-m2.png`, `eye-test-round-1.png`; after: `feel-6-per-m2-veiled.png`,
+`eye-test-round-1-clear.png`, `eye-test-verdict.png`, `summary.png`).
+
+1. **Card readable at 6 per m² (veil).** Every figure that stands between the eyes and the card,
+   up to 2 m ahead, is drawn as a ghost at 20 % opacity (a fourth material band in
+   `BreathingRoomCrowdController`). The test is a tangent overlap of the figure's 45 cm silhouette
+   with the card's rectangle plus 3 cm, both seen from the eye. Positions never change, so the
+   25 cm clearance and the count square are untouched. The veil is set after the card is posed, so
+   it follows the card back from the eye test. The eye test never veils. Measured by LEAF Done2:
+   8 of 215 figures ghosted.
+2. **Eye test leaves the crowd clear.** The card hides its plate in the eye test, so only its text
+   shows, and sits 22 cm below the eye at 100 cm (`EYE_TEST_BELOW_EYE_CM`). The text then fills
+   about -3.7° to -14.6°: under the heads of the judged crowd (-3° and up) and above the answer
+   row (from -14.7°). It covers bodies only. Raising the card above the heads was tried first and
+   rejected: the preview camera looks about 12° down, so text above the heads left the view
+   (only the source line showed). The answer row is unchanged (80 cm ahead, 25 cm below) and its
+   buttons keep their size, because they are pinch targets.
+3. **Small fixes.** The verdict headline is white; the tone colour stays on the lit heads. The
+   summary card breaks the tip and the rule in two on purpose ("Count the heads in / one square
+   metre.", "Above 4 per m²: / stop people coming in."); LEAF Done4 compares the words with the
+   line breaks folded to spaces.
+
+LEAF after the pass: 5 of 5 pass. Done2 now also checks that some, but not all, figures are
+veiled. `npm test`: 38 of 38.
+
 ## Still left
-- [ ] Harsh decides the two design calls above (card inside the crowd at 6; card and answers over the eye-test crowd) and the three new design notes.
+- [x] The two design calls and the three design notes: done in the design pass above. "1 / m²"
+  still has no source line (baseline level, left as is).
 - [ ] Soft items already accepted, with no fix planned: Main and AudioController each have 7 Inspector inputs (CLAD suggests at most 6). The answer range labels ("up to 2", "3 to 4", "5 or more") are typed in rather than derived from `toneFor`.
 - [x] `devpost/PLAN.md` tile wording fixed to 50 x 33 cm.
 - [ ] Not seen yet: performance at 6 per m², with about 215 figures and up to about 358 for 0.9 s during the cross-fade between levels.

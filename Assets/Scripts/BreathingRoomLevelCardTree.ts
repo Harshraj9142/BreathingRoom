@@ -24,6 +24,9 @@ import {
 
 const PANEL_W = 40
 const PANEL_H = 31
+/** Card size, for callers that need its footprint in the view (the crowd veil). */
+export const CARD_W_CM = PANEL_W
+export const CARD_H_CM = PANEL_H
 const PAD_X = 1.4
 const PAD_Y = 1.2
 const COLUMN_GAP = 0.6
