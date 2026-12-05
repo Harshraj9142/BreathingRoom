@@ -10,7 +10,7 @@ square metre, then **trains your eye** to judge crowd density from the outside.
 [![Lens Studio 5.25.1](https://img.shields.io/badge/Lens%20Studio-5.25.1-FFFC00?style=flat-square&logo=snapchat&logoColor=black)](https://ar.snap.com/lens-studio)
 [![Snap Spectacles](https://img.shields.io/badge/Snap-Spectacles-000000?style=flat-square&logo=snapchat&logoColor=FFFC00)](https://www.spectacles.com/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-Lens%20scripts-3178C6?style=flat-square&logo=typescript&logoColor=white)](Assets/Scripts)
-[![Node tests](https://img.shields.io/badge/Node%20tests-54%20passing-2EA44F?style=flat-square&logo=nodedotjs&logoColor=white)](tests)
+[![Node tests](https://img.shields.io/badge/Node%20tests-55%20passing-2EA44F?style=flat-square&logo=nodedotjs&logoColor=white)](tests)
 [![LEAF tests](https://img.shields.io/badge/LEAF%20tests-5%20of%205%20pass-2EA44F?style=flat-square)](Assets/Tests)
 [![Web version](https://img.shields.io/badge/Web-three.js%20%C2%B7%20Vite-000000?style=flat-square&logo=vercel&logoColor=white)](#try-it-in-your-browser)
 [![Learn AR with SPECS](https://img.shields.io/badge/Devpost-Learn%20AR%20with%20SPECS-003E54?style=flat-square&logo=devpost&logoColor=white)](https://devpost.com/)
@@ -168,7 +168,7 @@ flowchart LR
 
     Shared --> Lens["<b>The Lens</b><br/>Lens Studio · UIKit · InteractionKit"]
     Shared --> Web["<b>web/</b><br/>three.js · Vite · Web Audio"]
-    Shared --> Tests["<b>tests/</b><br/>54 Node tests"]
+    Shared --> Tests["<b>tests/</b><br/>55 Node tests"]
     SFX --> Lens
     SFX --> Web
     Web -->|vercel.json| Vercel(["Vercel"])
@@ -224,21 +224,21 @@ from the repository root.
 
 | Intro | Feel mode at 6 per m² |
 |:---:|:---:|
-| <img src="docs/screenshots/intro.webp" alt="Intro card over an empty room with a Begin button" width="400"> | <img src="docs/screenshots/feel-6-per-m2.webp" alt="Level card at 6 per m², red, with the line Jammed so tight you can no longer choose where you go" width="400"> |
+| <img src="docs/screenshots/intro.webp" alt="Intro card over an empty room: Breathing Room, Learn to judge crowd density by eye, a 1 to 6 per m² scale and a Begin button" width="400"> | <img src="docs/screenshots/feel-6-per-m2.webp" alt="Glass level card at 6 per m², marked Danger in red, with the line Jammed so tight you can no longer choose where you go" width="400"> |
 | An empty room and one rule: stay put. | The card turns red. Each person's breathing room is down to 0.17 m². |
 
 | Reach out | The question |
 |:---:|:---:|
-| <img src="docs/screenshots/touch-6-per-m2.webp" alt="A hand reaching into the crowd at 6 per m²; the two people it passes through light up" width="400"> | <img src="docs/screenshots/eye-test-round-1.webp" alt="Eye test round 1 of 5: How dense is the crowd ahead? with Safe, Rising and Danger buttons" width="400"> |
-| At 6 per m², an arm stretched to the second row goes through the person in front, so two people light up. | A crowd stands 3 m ahead. Safe (up to 2), Rising (3 to 4) or Danger (5 or more)? |
+| <img src="docs/screenshots/touch-6-per-m2.webp" alt="At 6 per m², the head of the person just in front is lit pink where the hand reached into them" width="400"> | <img src="docs/screenshots/eye-test-round-1.webp" alt="Eye test round 1 of 5: How dense is the crowd ahead? with Safe, Rising and Danger buttons" width="400"> |
+| At 6 per m², reach out and your hand goes straight into the person in front. Their head lights up. | A crowd stands 3 m ahead. Safe (up to 2), Rising (3 to 4) or Danger (5 or more)? |
 
 | The count | The verdict |
 |:---:|:---:|
-| <img src="docs/screenshots/eye-test-count.webp" alt="Eye-test reveal: four heads in one square metre lit and numbered 1 to 4" width="400"> | <img src="docs/screenshots/eye-test-verdict.webp" alt="Verdict card: Not quite. That was 5 per m²: Danger." width="400"> |
+| <img src="docs/screenshots/eye-test-count.webp" alt="Eye-test reveal: Right, that was 4 per m²: Rising. Four heads in one square metre are lit and numbered 1 to 4" width="400"> | <img src="docs/screenshots/eye-test-verdict.webp" alt="Verdict card for round 1: Not quite. That was 1 per m²: Safe." width="400"> |
 | One square metre lights up and its heads are numbered: 1, 2, 3, 4. | A wrong answer shows the real density, so you see how far off you were. |
 
 <div align="center">
-<img src="docs/screenshots/summary.webp" alt="Summary card with the score, one chip per round, the best score and the rule Above 4 per m²: stop people coming in" width="480">
+<img src="docs/screenshots/summary.webp" alt="Summary card: 3 of 5 right, best so far 3 of 5, one chip per round marked right or missed, and the rule Above 4 per m²: stop people coming in" width="480">
 <br><sub>Summary: score, one chip per round, best score on this device, and the rule to take home.</sub>
 </div>
 
@@ -459,7 +459,7 @@ flowchart LR
 npm test
 ```
 
-**54 tests** of the pure modules, run with Node's built-in test runner, with nothing to install. They
+**55 tests** of the pure modules, run with Node's built-in test runner, with nothing to install. They
 cover layout counts, the 25 cm clearance, the lean limit, the mesh triangle budget, winding and
 footprint, step-in and idle-turn motion, the touch test, where the count-along numbers go, the state
 machine and every on-screen string.
@@ -504,7 +504,7 @@ flowchart LR
         F --> R
     end
 
-    D --> T["npm test 54/54<br/>LEAF 5/5"]
+    D --> T["npm test 55/55<br/>LEAF 5/5"]
 ```
 
 1. **Plan.** `plan-lens` turned my answers into a design brief: the experience, the levels, a UI system
