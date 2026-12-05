@@ -13,6 +13,7 @@ import {CLEARANCE_MIN_CM} from "../Scripts/BreathingRoomGeometry"
 import {LEVELS} from "../Scripts/CrowdLayout"
 import {WAVE_LINE, WAVE_SOURCE} from "../Scripts/BreathingRoomState"
 import {
+  begin,
   enabledChildren,
   enabledFigures,
   main,
@@ -30,6 +31,7 @@ export class BreathingRoomDone2Scenario extends Scenario {
   async run(): Promise<void> {
     const it = new DefaultLeafInteractor()
     await sleep(1500)
+    await begin(it)
 
     let s = await waitSettled()
     let guard = 0

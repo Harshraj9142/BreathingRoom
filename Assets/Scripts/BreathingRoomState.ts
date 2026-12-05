@@ -21,6 +21,12 @@ export const SUMMARY_SOURCE = "Source: G. Keith Still";
 // 10 Nov 2021). No number on this line.
 export const WAVE_LINE = "Packed this tight, one slight push moves everyone.";
 export const WAVE_SOURCE = "Source: G. Keith Still (NPR, 2021)";
+// Intro card (first start only): what the lens is and the one safety rule. Its densities are the
+// first and last of LEVELS, sourced like the level lines.
+export const INTRO_TITLE = "Breathing Room";
+export const INTRO_LINE = `Feel a crowd build from ${LEVELS[0].density} to ${LEVELS[LEVELS.length - 1].density} people per m², then test your eye.`;
+export const INTRO_STAY = "Stay put: the crowd comes to you.";
+export const INTRO_SOURCE = "Source: G. Keith Still";
 
 // 5 per m² upper limit (PLAN.md section 9).
 const DANGER_SOURCE = "Source: G. Keith Still";

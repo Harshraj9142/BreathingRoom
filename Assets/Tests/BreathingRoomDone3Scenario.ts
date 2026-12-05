@@ -7,7 +7,7 @@ import {Scenario} from "Leaf.lspkg/Scenarios/scenario/Scenario"
 import {expect} from "Leaf.lspkg/Utils/common/Expect"
 import {sleep} from "Leaf.lspkg/Utils/common/Utils"
 import {correctAnswer} from "../Scripts/CrowdLayout"
-import {enabled, enabledFigures, goToEyeTest, press, snap, text, waitSettled} from "./BreathingRoomLeafHelpers"
+import {begin, enabled, enabledFigures, goToEyeTest, press, snap, text, waitSettled} from "./BreathingRoomLeafHelpers"
 
 const EYE_TEST_NEAR_EDGE_CM = 300
 
@@ -16,6 +16,7 @@ export class BreathingRoomDone3Scenario extends Scenario {
   async run(): Promise<void> {
     const it = new DefaultLeafInteractor()
     await sleep(1500)
+    await begin(it)
 
     let s = await goToEyeTest(it)
     print("[LEAF] Done3 round 1: " + JSON.stringify(s))

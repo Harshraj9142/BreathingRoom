@@ -1,6 +1,8 @@
 // BreathingRoomLevelCardUI.ts - the Breathing Room level card.
 //
-// One card, three states, all pushed by the caller (passive view):
+// One card, four states, all pushed by the caller (passive view):
+//   intro    - first start only: title, accent bar, one line, the stay-put line, source and Begin
+//              (no header row, so no Start again).
 //   feel     - density number in the level accent, accent bar, meaning line (holds,
 //              then fades), source, and the Fewer / More people / Test my eye row.
 //   prompt   - eye-test round + prompt + source (all text in the card's top ~19 cm).
@@ -65,7 +67,7 @@ export interface CardViewRect {
   halfHeightCm: number
 }
 
-type CardMode = "none" | "feel" | "prompt" | "verdict"
+type CardMode = "none" | "intro" | "feel" | "prompt" | "verdict"
 
 @component
 export class BreathingRoomLevelCardUI extends BaseScriptComponent {
@@ -107,6 +109,9 @@ export class BreathingRoomLevelCardUI extends BaseScriptComponent {
   private readonly onStartAgainEvent = new Event<void>()
   public readonly onStartAgain: PublicApi<void> = this.onStartAgainEvent.publicApi()
 
+  private readonly onBeginEvent = new Event<void>()
+  public readonly onBegin: PublicApi<void> = this.onBeginEvent.publicApi()
+
   // ─── Pushed state (stored at any time, rendered once built) ──────────────
 
   private ui: CardTree | null = null
@@ -114,6 +119,7 @@ export class BreathingRoomLevelCardUI extends BaseScriptComponent {
   private visible = false
   private mode: CardMode = "none"
 
+  private pushedTitle = ""
   private pushedNumber = ""
   private pushedMeaning = ""
   private pushedSource = ""
@@ -153,7 +159,8 @@ export class BreathingRoomLevelCardUI extends BaseScriptComponent {
         onStartAgain: () => this.onStartAgainEvent.invoke(),
         onFewer: () => this.onFewerEvent.invoke(),
         onMorePeople: () => this.onMorePeopleEvent.invoke(),
-        onTestMyEye: () => this.onTestMyEyeEvent.invoke()
+        onTestMyEye: () => this.onTestMyEyeEvent.invoke(),
+        onBegin: () => this.onBeginEvent.invoke()
       }
     )
     this.anim = new LevelCardAnimator(
@@ -191,6 +198,20 @@ export class BreathingRoomLevelCardUI extends BaseScriptComponent {
   /** Show or hide the whole panel (one host). */
   public setVisible(visible: boolean): void {
     this.visible = visible === true
+    this.applyVisible()
+  }
+
+  /** Intro (first start): title over the accent bar, one line, the stay-put line, source, Begin. */
+  public showIntro(title: string, line: string, stay: string, source: string, accent: vec4): void {
+    this.pushedTitle = title ?? ""
+    this.pushedMeaning = line ?? ""
+    this.pushedDetail = stay ?? ""
+    this.pushedSource = source ?? ""
+    this.lastAccent = copyColor(accent, TEXT_PRIMARY)
+    this.mode = "intro"
+    this.visible = true
+    if (!this.ui) return
+    this.renderIntro(true)
     this.applyVisible()
   }
 
@@ -285,7 +306,8 @@ export class BreathingRoomLevelCardUI extends BaseScriptComponent {
       replay: this.loadIcon("replay", () => requireAsset("../Icons/replay.png") as Texture),
       personRemove: this.loadIcon("person_remove", () => requireAsset("../Icons/person_remove.png") as Texture),
       personAdd: this.loadIcon("person_add", () => requireAsset("../Icons/person_add.png") as Texture),
-      visibility: this.loadIcon("visibility", () => requireAsset("../Icons/visibility.png") as Texture)
+      visibility: this.loadIcon("visibility", () => requireAsset("../Icons/visibility.png") as Texture),
+      arrowForward: this.loadIcon("arrow_forward", () => requireAsset("../Icons/arrow_forward.png") as Texture)
     }
   }
 
@@ -305,7 +327,9 @@ export class BreathingRoomLevelCardUI extends BaseScriptComponent {
   /** Re-render the stored state after the build (no tweens), then apply visibility. */
   private applyState(): void {
     if (!this.ui) return
-    if (this.mode === "prompt") {
+    if (this.mode === "intro") {
+      this.renderIntro(false)
+    } else if (this.mode === "prompt") {
       this.renderPrompt()
     } else if (this.mode === "verdict") {
       this.renderVerdict(false)
@@ -352,6 +376,7 @@ export class BreathingRoomLevelCardUI extends BaseScriptComponent {
     anim.cancelMeaningFade()
 
     this.enterLayout(false)
+    this.showHeader(true)
     setHeaderHeight(ui, HEADER_FEEL_H)
     setItemShown(ui.round.item, false)
     setItemShown(ui.number.item, true)
@@ -394,6 +419,7 @@ export class BreathingRoomLevelCardUI extends BaseScriptComponent {
     anim.cancelMeaningFade()
 
     this.enterLayout(true)
+    this.showHeader(true)
     setHeaderHeight(ui, HEADER_EYE_H)
     setItemShown(ui.number.item, false)
     ui.round.text.text = this.pushedRound
@@ -426,6 +452,7 @@ export class BreathingRoomLevelCardUI extends BaseScriptComponent {
     anim.cancelMeaningFade()
 
     this.enterLayout(true)
+    this.showHeader(true)
     setHeaderHeight(ui, HEADER_EYE_H)
     setItemShown(ui.number.item, false)
     ui.round.text.text = this.pushedRound
@@ -447,6 +474,51 @@ export class BreathingRoomLevelCardUI extends BaseScriptComponent {
 
     ui.source.text.text = this.pushedSource
     setItemShown(ui.source.item, true)
+  }
+
+  private renderIntro(animated: boolean): void {
+    const ui = this.ui
+    const anim = this.anim
+    if (!ui || !anim) return
+    anim.cancelPulse()
+    anim.cancelMeaningFade()
+    anim.cancelVerdictColor()
+
+    this.enterLayout(false)
+    this.showHeader(false)
+    ui.introTitle.text.text = this.pushedTitle
+    setItemShown(ui.introTitle.item, true)
+    anim.tweenBarAccent(this.lastAccent, animated ? this.colorSec() : 0)
+    setItemShown(ui.accentBar.item, true)
+    this.applyScale(false)
+
+    // The line stays: it is the whole explanation, so no hold and fade.
+    ui.meaning.text.text = this.pushedMeaning
+    setTextColor(ui.meaning.text, TEXT_PRIMARY)
+    setItemShown(ui.meaning.item, true)
+
+    setItemShown(ui.prompt.item, false)
+    ui.verdict.text.text = ""
+    setItemShown(ui.verdict.item, false)
+    ui.detail.text.text = this.pushedDetail
+    setItemShown(ui.detail.item, true)
+
+    ui.source.text.text = this.pushedSource
+    setItemShown(ui.source.item, true)
+
+    setItemShown(ui.buttonRow.item, true)
+    setItemShown(ui.fewer.item, false)
+    setItemShown(ui.more.item, false)
+    setItemShown(ui.testEye.item, false)
+    setItemShown(ui.begin.item, true)
+  }
+
+  /** Header row (number or round, Start again) in every state but the intro, which has its title. */
+  private showHeader(shown: boolean): void {
+    const ui = this.ui
+    if (!ui) return
+    setItemShown(ui.header.item, shown)
+    setItemShown(ui.introTitle.item, !shown)
   }
 
   private applyScale(shown: boolean): void {
@@ -474,6 +546,7 @@ export class BreathingRoomLevelCardUI extends BaseScriptComponent {
     // Fewer always holds its slot (dimmed and inert at 1 per m²), so More people never
     // slides sideways under the hand when Fewer becomes available. Shown first, so the
     // Element is enabled when its state changes.
+    setItemShown(ui.begin.item, false)
     setItemShown(ui.fewer.item, true)
     ui.fewer.button.inactive = !this.canFewer
     setItemShown(ui.more.item, this.canMore)

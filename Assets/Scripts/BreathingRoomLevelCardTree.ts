@@ -46,6 +46,8 @@ const START_AGAIN_W = 14
 const START_AGAIN_H = 6
 const START_AGAIN_ICON_CM = 2.0
 
+/** Intro title ("Breathing Room"), one line at the headline size: 4.0 em * 1.2 = 4.8. */
+const INTRO_TITLE_H = 5.0
 const ACCENT_BAR_H = 0.35
 /** Density scale under the bar: one step per feel level ("1  2  4  6"), the current one lit. */
 export const SCALE_STEPS = 4
@@ -62,6 +64,7 @@ const BUTTON_ROW_H = 6.5
 const BUTTON_ROW_GAP = 1.6
 const FEWER_W = 12
 const WIDE_BUTTON_W = 19.5
+const BEGIN_W = 15
 const ROW_ICON_CM = 2.4
 
 // ─── Types ──────────────────────────────────────────────────────────────────
@@ -71,6 +74,7 @@ export interface CardIcons {
   personRemove: Texture | null
   personAdd: Texture | null
   visibility: Texture | null
+  arrowForward: Texture | null
 }
 
 export interface CardTree {
@@ -79,6 +83,7 @@ export interface CardTree {
   number: TextCell
   round: TextCell
   startAgain: ButtonCell
+  introTitle: TextCell
   accentBar: RectCell
   scale: FlexBox
   scaleSteps: TextCell[]
@@ -91,6 +96,7 @@ export interface CardTree {
   fewer: ButtonCell
   more: ButtonCell
   testEye: ButtonCell
+  begin: ButtonCell
 }
 
 /** Button intent callbacks (the component forwards them to its events). */
@@ -99,6 +105,7 @@ export interface CardHandlers {
   onFewer: () => void
   onMorePeople: () => void
   onTestMyEye: () => void
+  onBegin: () => void
 }
 
 /** Starting colours for the accent-driven cells. */
@@ -165,7 +172,23 @@ export function buildLevelCardTree(
     onPress: handlers.onStartAgain
   })
 
-  // 1 - accent bar (feel).
+  // 0.5 - intro title (intro only; the header row is hidden then).
+  // Column check (intro): 1.2 + 5 + 0.6 + 0.35 + 0.6 + 5.8 + 0.6 + 3 + 0.6 + 1.8 + 0.6 + 6.5 + 1.2
+  // = 27.85 <= 32.
+  const introTitle = addTextCell(col, "IntroTitleText", {
+    text: "",
+    emCm: TYPE.headlineEmCm,
+    color: TEXT_PRIMARY,
+    widthCm: INNER_W,
+    heightCm: INTRO_TITLE_H,
+    hAlign: "left",
+    vAlign: "center",
+    overflow: "shrink",
+    weight: TYPE.boldWeight,
+    order: 0.5
+  })
+
+  // 1 - accent bar (feel, intro).
   const accentBar = addRectCell(col, "LevelAccentBar", INNER_W, ACCENT_BAR_H, colors.bar, {order: 1})
 
   // 1.5 - density scale (feel): where this level sits among the four, left-aligned like the text.
@@ -262,7 +285,7 @@ export function buildLevelCardTree(
     order: 6
   })
 
-  // 7 - feel buttons.
+  // 7 - feel buttons, or Begin (intro).
   const buttonRow = addFlexBox(col, "LevelButtonRow", FlexDirection.Row, INNER_W, BUTTON_ROW_H, {
     justify: FlexJustify.Center,
     gap: BUTTON_ROW_GAP,
@@ -302,6 +325,17 @@ export function buildLevelCardTree(
     order: 2,
     onPress: handlers.onTestMyEye
   })
+  const begin = addButtonCell(buttonRow.so, "BeginButton", {
+    label: "Begin",
+    icon: icons.arrowForward,
+    widthCm: BEGIN_W,
+    heightCm: BUTTON_ROW_H,
+    style: "Primary",
+    labelEmCm: TYPE.labelEmCm,
+    iconCm: ROW_ICON_CM,
+    order: 3,
+    onPress: handlers.onBegin
+  })
 
   return {
     shell,
@@ -309,6 +343,7 @@ export function buildLevelCardTree(
     number,
     round,
     startAgain,
+    introTitle,
     accentBar,
     scale,
     scaleSteps,
@@ -320,7 +355,8 @@ export function buildLevelCardTree(
     buttonRow,
     fewer,
     more,
-    testEye
+    testEye,
+    begin
   }
 }
 

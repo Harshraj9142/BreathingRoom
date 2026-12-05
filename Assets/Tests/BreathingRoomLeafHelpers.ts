@@ -154,6 +154,17 @@ export function wrongAnswer(a: Answer): Answer {
   return a === "Safe" ? "Danger" : "Safe"
 }
 
+/** First start shows the intro card: pinch Begin for the 1 per m² crowd. Returns the settled feel state. */
+export async function begin(it: DefaultLeafInteractor): Promise<BreathingRoomSnapshot> {
+  const s = await waitSettled()
+  if (!s.intro) return s
+  const after = await press(it, "BeginButton")
+  expect(after.intro).toBe(false)
+  expect(after.mode).toBe("feel")
+  expect(after.density).toBe(1)
+  return after
+}
+
 /** From feel mode at any level: More people up to 6, then Test my eye. Returns the settled round 1. */
 export async function goToEyeTest(it: DefaultLeafInteractor): Promise<BreathingRoomSnapshot> {
   let s = await waitSettled()
@@ -185,6 +196,7 @@ export async function answerRound(it: DefaultLeafInteractor, beRight: boolean): 
 export async function expectFreshStart(where: string): Promise<void> {
   const s = await waitSettled()
   print("[LEAF] after Start again from " + where + ": " + JSON.stringify(s))
+  expect(s.intro).toBe(false) // the intro shows on the first start only
   expect(s.mode).toBe("feel")
   expect(s.density).toBe(1)
   expect(text("LevelNumberText")).toBe("1 / m²")

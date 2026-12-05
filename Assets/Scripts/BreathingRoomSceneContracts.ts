@@ -83,6 +83,7 @@ export type SnapshotPhase = "asking" | "revealing" | "revealed" | "";
 
 export interface BreathingRoomSnapshot {
   mode: SnapshotMode;
+  intro: boolean; // the first-start intro card is up (mode reads "feel", no crowd yet)
   started: boolean; // stage anchored and the first level applied
   density: number; // feel: level density; eyeTest/summary: current or last round density
   tone: SnapshotTone; // toneFor(density)

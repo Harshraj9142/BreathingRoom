@@ -161,6 +161,19 @@ a real lean (5.0° measured) and the clearance from the live tilt (28.5 cm at wo
 
 `npm test`: 47 of 47. LEAF: 5 of 5.
 
+## Intro card (5 Dec evening)
+
+The first start now opens on an empty room and the level card in an "intro" state: "Breathing
+Room" over the calm accent bar, "Feel a crowd build from 1 to 6 people per m², then test your
+eye." (densities from LEVELS), "Stay put: the crowd comes to you." and "Source: G. Keith Still",
+with one Begin button. Begin brings the 1 per m² crowd. Start again never shows the intro again.
+It reuses the level card (new `IntroTitleText` and `BeginButton`; no scene change). The snapshot
+has `intro`; every LEAF scenario pinches Begin first (`begin()` helper) and Done1 checks the
+intro's text, that no crowd, count square or Start again shows before Begin, and that Start again
+does not bring it back. Capture: `devpost/captures/intro.png`.
+
+`npm test`: 48 of 48. LEAF: 5 of 5.
+
 ## Still left
 - [x] The two design calls and the three design notes: done in the design pass above. "1 / m²"
   still has no source line (baseline level, left as is).

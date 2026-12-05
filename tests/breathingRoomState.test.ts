@@ -5,6 +5,8 @@ import assert from "node:assert/strict";
 import type { Answer } from "../Assets/Scripts/CrowdLayout.ts";
 import { LEVELS, correctAnswer, quizRounds } from "../Assets/Scripts/CrowdLayout.ts";
 import {
+  INTRO_LINE,
+  INTRO_SOURCE,
   BreathingRoomState,
   EYE_PROMPT,
   EYE_BANDS_SOURCE,
@@ -255,4 +257,10 @@ test("summary review and best-score text", () => {
   assert.equal(bestText(4, 3, 5), "New best: 4 of 5");
   assert.equal(bestText(3, 3, 5), "Best so far: 3 of 5", "a tie is not a new best");
   assert.equal(bestText(2, 4, 5), "Best so far: 4 of 5");
+});
+
+test("intro line names the first and last level densities and carries a source", () => {
+  assert.equal(INTRO_LINE, "Feel a crowd build from 1 to 6 people per m², then test your eye.");
+  assert.ok(INTRO_LINE.includes(`${LEVELS[0].density} to ${LEVELS[LEVELS.length - 1].density}`));
+  assert.match(INTRO_SOURCE, /^Source: /);
 });

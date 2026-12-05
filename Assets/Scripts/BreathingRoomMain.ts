@@ -1,6 +1,7 @@
 // BreathingRoomMain.ts
 // Owns: the stage anchor (the floor frame under the user), the current Feel layout and count cell,
-// the mode transitions (feel -> eyeTest -> summary, Start again from anywhere), the UI event wiring,
+// the mode transitions (intro on first start -> feel -> eyeTest -> summary, Start again from
+// anywhere), the UI event wiring,
 // pushing view state into the three passive UI modules, and the LEAF surface
 // (static current + getTestSnapshot()).
 // @inputs: settings (eyeHeightCm, patchSizeM, tone colours, roundCount, debugColliders) and
@@ -18,6 +19,10 @@ import {
   BreathingRoomState,
   EYE_BANDS_SOURCE,
   EYE_PROMPT,
+  INTRO_LINE,
+  INTRO_SOURCE,
+  INTRO_STAY,
+  INTRO_TITLE,
   SUMMARY_RULE,
   SUMMARY_SOURCE,
   SUMMARY_TIP,
@@ -137,6 +142,8 @@ export class BreathingRoomMain extends BaseScriptComponent {
   private wired = false;
   private started = false; // OnStartEvent ran: UI events subscribed
   private anchored = false; // stage anchored and the first level applied
+  private introPending = true; // the intro shows once, on the first start; Start again skips it
+  private intro = false; // the intro card is up: no crowd until Begin
   private framesSinceStart = 0;
   private generation = 0; // bumps on Start again so a stale reveal callback is dropped
   private sessionSeed = 1;
@@ -190,6 +197,7 @@ export class BreathingRoomMain extends BaseScriptComponent {
     this.levelCard.onFewer.add(() => this.onFewer());
     this.levelCard.onTestMyEye.add(() => this.onTestMyEye());
     this.levelCard.onStartAgain.add(() => this.startAgain());
+    this.levelCard.onBegin.add(() => this.onBegin());
     this.eyeTestAnswers.onAnswer.add((e) => this.onAnswer(e.answer));
     this.eyeTestAnswers.onNext.add(() => this.onNext());
     this.summaryCard.onStartAgain.add(() => this.startAgain());
@@ -237,16 +245,39 @@ export class BreathingRoomMain extends BaseScriptComponent {
     this.state.reset();
     this.sessionSeed = this.makeSeed();
     this.anchored = true;
+    if (this.introPending) {
+      this.introPending = false;
+      this.showIntro();
+    } else {
+      this.intro = false;
+      this.applyFeel();
+    }
+  }
+
+  // First start: an empty room and the intro card; Begin brings the 1 per m² crowd.
+  private showIntro(): void {
+    this.intro = true;
+    this.feelLayout = null;
+    this.feelCell = null;
+    this.crowd.setCardVeil(null);
+    this.floor.hideCountSquare();
+    this.audio.stopMurmur();
+    this.levelCard.showIntro(INTRO_TITLE, INTRO_LINE, INTRO_STAY, INTRO_SOURCE, this.calmColor);
+  }
+
+  private onBegin(): void {
+    if (!this.anchored || !this.intro) return;
+    this.intro = false;
     this.applyFeel();
   }
 
   private onMorePeople(): void {
-    if (!this.anchored || this.state.mode !== "feel") return;
+    if (!this.anchored || this.intro || this.state.mode !== "feel") return;
     if (this.state.more()) this.applyFeel();
   }
 
   private onFewer(): void {
-    if (!this.anchored || this.state.mode !== "feel") return;
+    if (!this.anchored || this.intro || this.state.mode !== "feel") return;
     if (this.state.fewer()) this.applyFeel();
   }
 
@@ -288,7 +319,7 @@ export class BreathingRoomMain extends BaseScriptComponent {
   }
 
   private onTestMyEye(): void {
-    if (!this.anchored || !this.state.canTestEye()) return;
+    if (!this.anchored || this.intro || !this.state.canTestEye()) return;
     this.state.startEyeTest(this.makeSeed());
     this.feelLayout = null;
     this.feelCell = null;
@@ -474,10 +505,11 @@ export class BreathingRoomMain extends BaseScriptComponent {
     else if (ready && mode === "eyeTest") expected = this.eyeTest.expectedFigures();
     return {
       mode,
+      intro: this.intro,
       started: this.anchored,
       density,
       tone: density > 0 ? toneFor(density) : "calm",
-      numberText: inFeel ? numberText(density) : "",
+      numberText: inFeel && !this.intro ? numberText(density) : "",
       settled: ready && this.isSettled(),
       activeFigures: ready ? this.crowd.activeCount() : 0,
       leavingFigures: ready ? this.crowd.leavingCount() : 0,

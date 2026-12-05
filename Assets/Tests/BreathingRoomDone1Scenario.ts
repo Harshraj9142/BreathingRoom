@@ -1,12 +1,12 @@
-// Done criterion 1: at start I stand in an empty square with a 1 m square outlined on the floor ahead
-// and a card reading "1 / m²". Pinching More people steps to 2, 4 and 6, and the number of people
+// Done criterion 1: at start an intro card ("Breathing Room", Begin) in an empty room; Begin brings
+// the 1 per m² crowd, a 1 m square outlined on the floor ahead and a card reading "1 / m²". Pinching More people steps to 2, 4 and 6, and the number of people
 // inside the square always equals the number on the card.
 
 import {DefaultLeafInteractor} from "Leaf.lspkg/Interactors/interactor/DefaultLeafInteractor"
 import {Scenario} from "Leaf.lspkg/Scenarios/scenario/Scenario"
 import {expect} from "Leaf.lspkg/Utils/common/Expect"
 import {sleep} from "Leaf.lspkg/Utils/common/Utils"
-import {enabled, press, text, waitSettled} from "./BreathingRoomLeafHelpers"
+import {begin, enabled, press, text, waitSettled} from "./BreathingRoomLeafHelpers"
 
 @component
 export class BreathingRoomDone1Scenario extends Scenario {
@@ -14,7 +14,28 @@ export class BreathingRoomDone1Scenario extends Scenario {
     const it = new DefaultLeafInteractor()
     await sleep(1500)
 
-    let s = await press(it, "StartAgainButton")
+    // Intro: title, line, stay-put line and Begin; no crowd, no count square, no Start again yet.
+    let s = await waitSettled()
+    print("[LEAF] Done1 intro: " + JSON.stringify(s))
+    expect(s.intro).toBe(true)
+    expect(text("IntroTitleText")).toBe("Breathing Room")
+    expect(text("LevelMeaningText")).toBe("Feel a crowd build from 1 to 6 people per m², then test your eye.")
+    expect(text("EyeTestDetailText")).toBe("Stay put: the crowd comes to you.")
+    expect(text("LevelSourceText")).toBe("Source: G. Keith Still")
+    expect(enabled("BeginButton")).toBe(true)
+    expect(enabled("StartAgainButton")).toBe(false)
+    expect(enabled("MorePeopleButton")).toBe(false)
+    expect(enabled("CountSquare")).toBe(false)
+    expect(s.activeFigures).toBe(0)
+
+    s = await begin(it)
+    expect(enabled("IntroTitleText")).toBe(false)
+    expect(enabled("BeginButton")).toBe(false)
+    expect(s.activeFigures).toBe(s.expectedFigures)
+
+    // Start again never brings the intro back.
+    s = await press(it, "StartAgainButton")
+    expect(s.intro).toBe(false)
     expect(s.mode).toBe("feel")
     expect(s.density).toBe(1)
     expect(text("LevelNumberText")).toBe("1 / m²")
