@@ -18,6 +18,8 @@ import {
   scoreText,
   sourceForTone,
   clampRoundCount,
+  reviewChip,
+  bestText,
 } from "../Assets/Scripts/BreathingRoomState.ts";
 
 const SEEDS = Array.from({ length: 50 }, (_, i) => i + 1);
@@ -222,4 +224,35 @@ test("on-screen text helpers are exact", () => {
   assert.equal(sourceForTone("calm"), LEVELS[1].source);
   assert.equal(sourceForTone("rising"), LEVELS[2].source);
   assert.equal(sourceForTone("danger"), "Source: G. Keith Still");
+});
+
+test("results record every answered round in order, and reset with a new test", () => {
+  const st = new BreathingRoomState(5);
+  st.more(); st.more(); st.more();
+  st.startEyeTest(7);
+  const rounds = st.rounds;
+  const expected: Array<{ density: number; correct: boolean }> = [];
+  for (let i = 0; i < rounds.length; i++) {
+    const right = correctAnswer(rounds[i]);
+    const pick = i % 2 === 0 ? right : right === "Safe" ? "Danger" : "Safe";
+    st.answer(pick);
+    expected.push({ density: rounds[i], correct: i % 2 === 0 });
+    st.finishReveal();
+    st.next();
+  }
+  assert.deepEqual(st.results, expected);
+  const copy = st.results;
+  copy[0].correct = !copy[0].correct;
+  assert.deepEqual(st.results, expected, "results is a copy");
+  st.reset();
+  assert.deepEqual(st.results, []);
+});
+
+test("summary review and best-score text", () => {
+  assert.deepEqual(reviewChip({ density: 6, correct: true }), { top: "6 / m²", bottom: "right", missed: false });
+  assert.deepEqual(reviewChip({ density: 2, correct: false }), { top: "2 / m²", bottom: "missed", missed: true });
+  assert.equal(bestText(3, -1, 5), "Best so far: 3 of 5", "first run on this device");
+  assert.equal(bestText(4, 3, 5), "New best: 4 of 5");
+  assert.equal(bestText(3, 3, 5), "Best so far: 3 of 5", "a tie is not a new best");
+  assert.equal(bestText(2, 4, 5), "Best so far: 4 of 5");
 });

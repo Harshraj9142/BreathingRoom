@@ -23,7 +23,7 @@ import {
 // ─── Layout (cm) ────────────────────────────────────────────────────────────
 
 const PANEL_W = 40
-const PANEL_H = 31
+const PANEL_H = 32
 /** Card size, for callers that need its footprint in the view (the crowd veil). */
 export const CARD_W_CM = PANEL_W
 export const CARD_H_CM = PANEL_H
@@ -47,6 +47,11 @@ const START_AGAIN_H = 6
 const START_AGAIN_ICON_CM = 2.0
 
 const ACCENT_BAR_H = 0.35
+/** Density scale under the bar: one step per feel level ("1  2  4  6"), the current one lit. */
+export const SCALE_STEPS = 4
+const SCALE_H = 2.4 // one line: 2.0 em * 1.2
+const SCALE_STEP_W = 2.6
+const SCALE_GAP = 1.4
 const MEANING_H = 5.8
 const PROMPT_H = 6.0
 const VERDICT_H = 4.8
@@ -75,6 +80,8 @@ export interface CardTree {
   round: TextCell
   startAgain: ButtonCell
   accentBar: RectCell
+  scale: FlexBox
+  scaleSteps: TextCell[]
   meaning: TextCell
   prompt: TextCell
   verdict: TextCell
@@ -160,6 +167,32 @@ export function buildLevelCardTree(
 
   // 1 - accent bar (feel).
   const accentBar = addRectCell(col, "LevelAccentBar", INNER_W, ACCENT_BAR_H, colors.bar, {order: 1})
+
+  // 1.5 - density scale (feel): where this level sits among the four, left-aligned like the text.
+  // Column check (feel): 1.2 + 9 + 0.6 + 0.35 + 0.6 + 2.4 + 0.6 + 5.8 + 0.6 + 1.8 + 0.6 + 6.5 + 1.2
+  // = 31.25 <= 32; the source cell grows into the rest.
+  const scale = addFlexBox(col, "LevelDensityScale", FlexDirection.Row, INNER_W, SCALE_H, {
+    justify: FlexJustify.Start,
+    gap: SCALE_GAP,
+    align: FlexAlign.Center,
+    order: 1.5
+  })
+  const scaleSteps: TextCell[] = []
+  for (let i = 0; i < SCALE_STEPS; i++) {
+    scaleSteps.push(
+      addTextCell(scale.so, "LevelScaleStep" + (i + 1), {
+        text: "",
+        emCm: TYPE.labelMinEmCm,
+        color: TEXT_SECONDARY,
+        widthCm: SCALE_STEP_W,
+        heightCm: SCALE_H,
+        hAlign: "left",
+        vAlign: "center",
+        overflow: "overflow",
+        order: i
+      })
+    )
+  }
 
   // 2 - meaning line (feel), two lines, fades after the hold.
   const meaning = addTextCell(col, "LevelMeaningText", {
@@ -277,6 +310,8 @@ export function buildLevelCardTree(
     round,
     startAgain,
     accentBar,
+    scale,
+    scaleSteps,
     meaning,
     prompt,
     verdict,

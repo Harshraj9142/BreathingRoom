@@ -46,6 +46,26 @@ export function scoreText(score: number, n: number): string {
   return `${score} of ${n} right`;
 }
 
+/** One answered round, for the summary's review row. */
+export interface RoundResult {
+  density: number;
+  correct: boolean;
+}
+
+/** The summary's review chip for one round: "6 / m²" over "right" or "missed". */
+export function reviewChip(r: RoundResult): { top: string; bottom: string; missed: boolean } {
+  return { top: numberText(r.density), bottom: r.correct ? "right" : "missed", missed: !r.correct };
+}
+
+/**
+ * The best-score line under the summary's score. previousBest < 0: no earlier run on this device.
+ * A run that beats an earlier best says so; otherwise it shows the best so far (this run included).
+ */
+export function bestText(score: number, previousBest: number, n: number): string {
+  if (previousBest >= 0 && score > previousBest) return `New best: ${score} of ${n}`;
+  return `Best so far: ${Math.max(score, previousBest)} of ${n}`;
+}
+
 export function sourceForTone(t: Tone): string {
   if (t === "calm") return LEVELS[1].source;
   if (t === "rising") return LEVELS[2].source;
@@ -67,6 +87,7 @@ export class BreathingRoomState {
   private _score: number = 0;
   private _phase: Phase = "asking";
   private _lastCorrect: boolean | null = null;
+  private _results: RoundResult[] = [];
 
   constructor(roundCount: number) {
     this._roundCount = clampRoundCount(roundCount);
@@ -81,6 +102,7 @@ export class BreathingRoomState {
     this._score = 0;
     this._phase = "asking";
     this._lastCorrect = null;
+    this._results = [];
   }
 
   get mode(): Mode { return this._mode; }
@@ -91,6 +113,8 @@ export class BreathingRoomState {
   get phase(): Phase { return this._phase; }
   get score(): number { return this._score; }
   get lastCorrect(): boolean | null { return this._lastCorrect; }
+  /** Answered rounds in order (a copy). */
+  get results(): RoundResult[] { return this._results.map((r) => ({ density: r.density, correct: r.correct })); }
 
   level(): Level {
     return LEVELS[this._levelIndex];
@@ -127,6 +151,7 @@ export class BreathingRoomState {
     this._score = 0;
     this._phase = "asking";
     this._lastCorrect = null;
+    this._results = [];
   }
 
   roundDensity(): number {
@@ -141,6 +166,7 @@ export class BreathingRoomState {
     const correct = correctAnswer(density) === a;
     this._score += correct ? 1 : 0;
     this._lastCorrect = correct;
+    this._results.push({ density, correct });
     this._phase = "revealing";
     return { correct, density };
   }

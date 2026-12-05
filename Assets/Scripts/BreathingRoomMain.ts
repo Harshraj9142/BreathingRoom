@@ -13,7 +13,7 @@
 // Size reason: about 440 lines because 9 wired references, the three-mode flow and the 24-field
 // LEAF snapshot share one state object; the maths and all placement live in the pure modules.
 
-import { Answer, CELL_CM, Layout, Tone, bodiesInCell, buildLayout, toneFor } from "./CrowdLayout";
+import { Answer, CELL_CM, LEVELS, Layout, Tone, bodiesInCell, buildLayout, toneFor } from "./CrowdLayout";
 import {
   BreathingRoomState,
   EYE_BANDS_SOURCE,
@@ -23,7 +23,9 @@ import {
   SUMMARY_TIP,
   WAVE_LINE,
   WAVE_SOURCE,
+  bestText,
   numberText,
+  reviewChip,
   roundText,
   scoreText,
   sourceForTone,
@@ -57,6 +59,8 @@ const NO_FIGURE_CLEARANCE_CM = 9999;
 const CARD_VEIL_MAX_AHEAD_CM = 200;
 const VERDICT_COLOR = new vec4(1, 1, 1, 1); // text-primary #FFFFFF
 const ANCHOR_AFTER_FRAMES = 2; // the tracking pose is valid once the first frame has rendered
+// Best eye-test score on this device (persistent storage; nothing about the user is stored).
+const BEST_SCORE_KEY = "breathingRoom.bestScore";
 
 @component
 export class BreathingRoomMain extends BaseScriptComponent {
@@ -268,6 +272,7 @@ export class BreathingRoomMain extends BaseScriptComponent {
 
     this.levelCard.showLevel(numberText(d), level.line, level.source, color);
     this.levelCard.setFeelButtons(this.state.canFewer(), this.state.canMore(), this.state.canTestEye());
+    this.levelCard.setDensityScale(LEVELS.map((l) => String(l.density)), this.state.levelIndex);
     if (level.tone === "danger") this.levelCard.pulseAccent();
     // After showLevel: coming back from the eye test, the card only returns to its feel pose there.
     this.crowd.setCardVeil(this.cardVeil(eye)); // ghost the people between the eyes and the card
@@ -344,12 +349,31 @@ export class BreathingRoomMain extends BaseScriptComponent {
     this.answersVisible = false;
     this.summaryCard.setVisible(true);
     this.summaryVisible = true;
+    const n = this.state.roundCount;
+    const previousBest = this.recordBest(this.state.score, n);
     this.summaryCard.showSummary(
-      scoreText(this.state.score, this.state.roundCount),
+      scoreText(this.state.score, n),
+      this.state.results.map(reviewChip),
+      bestText(this.state.score, previousBest, n),
       SUMMARY_TIP,
       SUMMARY_RULE,
       SUMMARY_SOURCE,
     );
+  }
+
+  // The best score kept on this device for this round count, before this run (-1: none), and
+  // store this run's score if it beats it. Storage failing only loses the best-score line's history.
+  private recordBest(score: number, roundCount: number): number {
+    const key = BEST_SCORE_KEY + "." + roundCount;
+    try {
+      const store = global.persistentStorageSystem.store;
+      const previous = store.has(key) ? store.getInt(key) : -1;
+      if (score > previous) store.putInt(key, score);
+      return previous;
+    } catch (e) {
+      print("BreathingRoomMain: best score not stored (" + e + ")");
+      return -1;
+    }
   }
 
   // ---------------------------------------------------------------- space

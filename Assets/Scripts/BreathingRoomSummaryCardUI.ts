@@ -1,9 +1,10 @@
 // BreathingRoomSummaryCardUI.ts - the end-of-eye-test summary card (passive view).
 //
-// Renders the score, one tip, the crowd-safety rule and its source exactly as pushed
-// by BreathingRoomMain, and reports one intent: Start again. It holds no domain state
-// and invents no strings beyond its button label. Same pose and size as the level
-// card; Main never shows the two together.
+// Renders the score, a review chip per round ("6 / m²" over "right" / "missed"), the
+// best-score line, one tip, the crowd-safety rule and its source exactly as pushed by
+// BreathingRoomMain, and reports one intent: Start again. It holds no domain state and
+// invents no strings beyond its button label. Same pose and width as the level card,
+// 8 cm taller; Main never shows the two together.
 //
 // Built entirely in onAwake under the scene-authored "SummaryCard" root with the
 // project-local UIKitHelpers (UIKit 4.0.0, InteractionKit 4.0.0, theme System3).
@@ -11,17 +12,28 @@
 // SceneObjects LEAF can use (by name):
 //   SummaryCardPanel          the one host that setVisible toggles
 //   SummaryScoreText          Component.Text, e.g. "4 of 5 right"
+//   SummaryRound1..6          Component.Text, "6 / m²\nright" (unused rounds hidden)
+//   SummaryBestText           Component.Text, "Best so far: 4 of 5" / "New best: 4 of 5"
 //   SummaryTipText            Component.Text
 //   SummaryRuleText           Component.Text (compared exactly)
 //   SummarySourceText         Component.Text
 //   SummaryStartAgainButton   UIKit Button + Interactable, fires onStartAgain
 
 import Event, {PublicApi} from "InteractionKit.lspkg/Utils/Event"
+import type {FlexLayout} from "UIKit.lspkg/Scripts/Components/Layout2D/Flex/FlexLayout"
+import type {TextCell} from "./UIKitHelpers"
 import {
   addButtonCell,
+  addFlexBox,
   addTextCell,
   buildPanelShell,
+  FlexAlign,
   FlexAlignSelf,
+  FlexDirection,
+  FlexJustify,
+  hexColor,
+  setItemShown,
+  setTextColor,
   IconLayout,
   placeFacingEye,
   positiveOr,
@@ -33,10 +45,10 @@ import {
 const DEFAULT_AHEAD_CM = 100
 const DEFAULT_BELOW_EYE_CM = 20
 
-// Panel geometry in cm. Column height check:
-// 1.2 + 6 + 0.6 + 5.8 + 0.6 + 5.8 + 0.6 + 1.8 + 0.6 + 6.5 + 1.2 = 30.7 <= 31.
+// Panel geometry in cm. Column height check (score, review, best, tip, rule, source, button):
+// 1.2 + 6 + 0.6 + 4.4 + 0.6 + 1.8 + 0.6 + 5.8 + 0.6 + 5.8 + 0.6 + 1.8 + 0.6 + 6.5 + 1.2 = 38.7 <= 39.
 const PANEL_W = 40
-const PANEL_H = 31
+const PANEL_H = 39
 const PAD_X = 1.6
 const PAD_Y = 1.2
 const GAP = 0.6
@@ -46,6 +58,15 @@ const SCORE_EM = 5.0
 const SCORE_H = 6.0 // one line: 5.0 em * 1.2
 const TWO_LINE_H = 5.8 // two lines: 2 * 2.4 em * 1.2 = 5.76
 const SOURCE_H = 1.8 // one line: 1.4 em * 1.2 = 1.68
+const MAX_CHIPS = 6 // clampRoundCount allows 3..6 rounds
+const CHIP_EM = 1.8
+const CHIP_H = 4.4 // two lines: 2 * 1.8 em * 1.2 = 4.32
+const CHIP_W = 5.6
+/** Gap between chips: wide for up to 5 rounds (5 * 5.6 + 4 * 1.6 = 34.4), tight for 6 (36.6). */
+const CHIP_GAP_WIDE = 1.6
+const CHIP_GAP_TIGHT = 0.6
+/** A missed round reads warm, never in the danger tone (that colour means 5-6 per m²). */
+const MISSED_COLOR = hexColor("#FFB4A8")
 const BUTTON_W = 20
 const BUTTON_H = 6.5
 const BUTTON_ICON_CM = 2.4
@@ -73,8 +94,17 @@ export function twoLines(text: string): string {
   return best < 0 ? t : t.slice(0, best) + "\n" + t.slice(best + 1)
 }
 
+/** One review chip: the round's density over "right" / "missed". */
+export interface ReviewChip {
+  top: string
+  bottom: string
+  missed: boolean
+}
+
 interface SummaryContent {
   score: string
+  review: ReviewChip[]
+  best: string
   tip: string
   rule: string
   source: string
@@ -95,6 +125,9 @@ export class BreathingRoomSummaryCardUI extends BaseScriptComponent {
   // Built tree (null until onAwake has run).
   private host: SceneObject | null = null
   private scoreText: Text | null = null
+  private chips: TextCell[] = []
+  private chipRow: FlexLayout | null = null
+  private bestText: Text | null = null
   private tipText: Text | null = null
   private ruleText: Text | null = null
   private sourceText: Text | null = null
@@ -127,9 +160,9 @@ export class BreathingRoomSummaryCardUI extends BaseScriptComponent {
     this.applyVisible()
   }
 
-  /** Set the four texts exactly as given and make the card visible. */
-  showSummary(scoreText: string, tip: string, rule: string, source: string): void {
-    this.content = {score: scoreText, tip: tip, rule: rule, source: source}
+  /** Set the texts and review chips exactly as given and make the card visible. */
+  showSummary(scoreText: string, review: ReviewChip[], best: string, tip: string, rule: string, source: string): void {
+    this.content = {score: scoreText, review: (review ?? []).slice(0, MAX_CHIPS), best: best, tip: tip, rule: rule, source: source}
     this.visible = true
     this.applyState()
   }
@@ -161,6 +194,43 @@ export class BreathingRoomSummaryCardUI extends BaseScriptComponent {
       order: 0
     }).text
 
+    // One chip per round, centred; rounds beyond the test's count stay hidden.
+    const row = addFlexBox(column, "SummaryRoundsRow", FlexDirection.Row, INNER_W, CHIP_H, {
+      justify: FlexJustify.Center,
+      align: FlexAlign.Center,
+      gap: CHIP_GAP_WIDE,
+      order: 1
+    })
+    this.chipRow = row.layout
+    this.chips = []
+    for (let i = 0; i < MAX_CHIPS; i++) {
+      this.chips.push(
+        addTextCell(row.so, "SummaryRound" + (i + 1), {
+          text: "",
+          emCm: CHIP_EM,
+          color: TEXT_PRIMARY,
+          widthCm: CHIP_W,
+          heightCm: CHIP_H,
+          hAlign: "center",
+          vAlign: "center",
+          overflow: "shrink",
+          order: i
+        })
+      )
+    }
+
+    this.bestText = addTextCell(column, "SummaryBestText", {
+      text: "",
+      emCm: TYPE.sourceEmCm,
+      color: TEXT_SECONDARY,
+      widthCm: INNER_W,
+      heightCm: SOURCE_H,
+      hAlign: "center",
+      vAlign: "center",
+      overflow: "shrink",
+      order: 2
+    }).text
+
     this.tipText = addTextCell(column, "SummaryTipText", {
       text: "",
       emCm: TYPE.bodyEmCm,
@@ -170,7 +240,7 @@ export class BreathingRoomSummaryCardUI extends BaseScriptComponent {
       hAlign: "center",
       vAlign: "top",
       overflow: "wrap",
-      order: 1
+      order: 3
     }).text
 
     this.ruleText = addTextCell(column, "SummaryRuleText", {
@@ -183,7 +253,7 @@ export class BreathingRoomSummaryCardUI extends BaseScriptComponent {
       hAlign: "center",
       vAlign: "top",
       overflow: "wrap",
-      order: 2
+      order: 4
     }).text
 
     this.sourceText = addTextCell(column, "SummarySourceText", {
@@ -195,7 +265,7 @@ export class BreathingRoomSummaryCardUI extends BaseScriptComponent {
       hAlign: "center",
       vAlign: "top",
       overflow: "wrap",
-      order: 3,
+      order: 5,
       grow: 1
     }).text
 
@@ -209,7 +279,7 @@ export class BreathingRoomSummaryCardUI extends BaseScriptComponent {
       labelEmCm: TYPE.labelEmCm,
       iconCm: BUTTON_ICON_CM,
       iconLayout: IconLayout.Left,
-      order: 4,
+      order: 6,
       alignSelf: FlexAlignSelf.Center,
       onPress: () => this.startAgainEvent.invoke()
     })
@@ -240,6 +310,16 @@ export class BreathingRoomSummaryCardUI extends BaseScriptComponent {
     const c = this.content
     if (c) {
       if (this.scoreText) this.scoreText.text = c.score ?? ""
+      if (this.chipRow) this.chipRow.columnGap = c.review.length > 5 ? CHIP_GAP_TIGHT : CHIP_GAP_WIDE
+      for (let i = 0; i < this.chips.length; i++) {
+        const chip = this.chips[i]
+        const r = i < c.review.length ? c.review[i] : null
+        setItemShown(chip.item, r !== null)
+        if (!r) continue
+        chip.text.text = r.top + "\n" + r.bottom
+        setTextColor(chip.text, r.missed ? MISSED_COLOR : TEXT_PRIMARY)
+      }
+      if (this.bestText) this.bestText.text = c.best ?? ""
       if (this.tipText) this.tipText.text = twoLines(c.tip ?? "")
       if (this.ruleText) this.ruleText.text = twoLines(c.rule ?? "")
       if (this.sourceText) this.sourceText.text = c.source ?? ""

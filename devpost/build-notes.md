@@ -142,6 +142,25 @@ The clearance margin went from 3 to 4 cm: it now covers the 1 cm sway plus the f
 a real lean (5.0° measured) and the clearance from the live tilt (28.5 cm at worst).
 `npm test`: 45 of 45. LEAF: 5 of 5.
 
+## Round review, best score and density scale (5 Dec evening)
+
+- **Summary review.** Under "3 of 5 right" the summary card now shows one chip per round: the
+  density judged ("4 / m²") over "right", or over "missed" in a soft coral (#FFB4A8, not a
+  warning red). `BreathingRoomState` keeps the round results (`results`, `reviewChip`); the chip
+  gap is 1.6 cm for up to 5 rounds and 0.6 cm for 6. Card height 39 cm.
+- **Best score.** The summary adds "New best: 3 of 5" or "Best so far: 4 of 5" (`bestText`),
+  kept in `persistentStorageSystem` per round count (`breathingRoom.bestScore.5`). Lens Studio's
+  preview clears persistent storage on every lens reset, so in the preview it always reads "New
+  best"; it persists between sessions on Spectacles.
+- **Density scale.** Under the level card's accent bar, "1  2  4  6": the current level bold in
+  the level colour, the others dim. Shows where you are on the ladder at a glance; hidden in the
+  eye test (it would give the answer away). The card grew from 31 to 32 cm for it; the eye-test
+  text still starts below the judged heads (-3.4°).
+- LEAF Done4 checks every chip's text ("6 / m²\nmissed"), that the sixth chip is hidden and the
+  best line's format. Captures: `devpost/captures/summary.png`, `feel-6-per-m2.png`.
+
+`npm test`: 47 of 47. LEAF: 5 of 5.
+
 ## Still left
 - [x] The two design calls and the three design notes: done in the design pass above. "1 / m²"
   still has no source line (baseline level, left as is).

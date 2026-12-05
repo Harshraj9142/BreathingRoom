@@ -21,10 +21,18 @@
 // and BreathingRoomLevelCardAnimator.ts (colour tweens, pulse, meaning hold/fade).
 
 import Event, {PublicApi} from "InteractionKit.lspkg/Utils/Event"
-import {placeFacingEye, positiveOr, setItemShown, setTextColor, TEXT_PRIMARY, TEXT_SECONDARY} from "./UIKitHelpers"
+import {placeFacingEye, positiveOr, setItemShown, setTextColor, TEXT_PRIMARY, TEXT_SECONDARY, TYPE, withAlpha} from "./UIKitHelpers"
 import {copyColor, LevelCardAnimator, restingBarColor} from "./BreathingRoomLevelCardAnimator"
 import type {CardIcons, CardTree} from "./BreathingRoomLevelCardTree"
-import {buildLevelCardTree, CARD_H_CM, CARD_W_CM, HEADER_EYE_H, HEADER_FEEL_H, setHeaderHeight} from "./BreathingRoomLevelCardTree"
+import {
+  buildLevelCardTree,
+  CARD_H_CM,
+  CARD_W_CM,
+  HEADER_EYE_H,
+  HEADER_FEEL_H,
+  SCALE_STEPS,
+  setHeaderHeight
+} from "./BreathingRoomLevelCardTree"
 
 // ─── Defaults for numeric @inputs (a serialized-unset input arrives as 0) ─────
 
@@ -33,11 +41,14 @@ const DEFAULT_BELOW_EYE_CM = 20
 const DEFAULT_MEANING_HOLD_SEC = 6
 const DEFAULT_COLOR_TRANSITION_MS = 400
 const DEFAULT_MEANING_FADE_SEC = 0.8
+/** Density scale: the other levels rest dim and regular; the current one is bold in the accent. */
+const SCALE_DIM_ALPHA = 0.6
+const SCALE_REST_WEIGHT = 400
 const DEFAULT_PULSE_SEC = 1.2
 
 /**
  * Eye test: card centre this far below the eye, at aheadCm. With no plate only the text shows,
- * and it fills the card's top ~19 cm: at 100 cm that is about -3.7° to -14.6°. So it sits
+ * and it fills the card's top ~19 cm: at 100 cm that is about -3.4° to -14.0°. So it sits
  * between the judged crowd's heads (3-6 m ahead, -3° and up) and the answer row (80 cm ahead,
  * -14.7° and down), and covers bodies only, never a head that has to be counted.
  */
@@ -115,6 +126,10 @@ export class BreathingRoomLevelCardUI extends BaseScriptComponent {
   private pushedDetail = ""
   private verdictAccent: vec4 = copyColor(TEXT_PRIMARY, TEXT_PRIMARY)
 
+  /** Density scale: one label per feel level, and which one is current (-1: none). */
+  private scaleLabels: string[] = []
+  private scaleActive = -1
+
   private canFewer = false
   private canMore = true
   private canTestEye = false
@@ -190,6 +205,16 @@ export class BreathingRoomLevelCardUI extends BaseScriptComponent {
     if (!this.ui) return
     this.renderFeel(true, true)
     this.applyVisible()
+  }
+
+  /**
+   * Feel mode's density scale: one label per level ("1", "2", "4", "6") and the current index,
+   * drawn in the accent. Stored always; applied while feel mode is shown.
+   */
+  public setDensityScale(labels: string[], activeIndex: number): void {
+    this.scaleLabels = (labels ?? []).slice(0, SCALE_STEPS)
+    this.scaleActive = activeIndex
+    if (this.ui && this.mode === "feel") this.applyScale(true)
   }
 
   /** Which feel buttons are offered. Stored always; applied while feel mode is shown. */
@@ -337,6 +362,7 @@ export class BreathingRoomLevelCardUI extends BaseScriptComponent {
     anim.tweenNumberColor(this.lastAccent, sec)
     anim.tweenBarAccent(this.lastAccent, sec)
     setItemShown(ui.accentBar.item, true)
+    this.applyScale(true)
 
     ui.meaning.text.text = this.pushedMeaning
     setTextColor(ui.meaning.text, TEXT_SECONDARY)
@@ -375,6 +401,7 @@ export class BreathingRoomLevelCardUI extends BaseScriptComponent {
     setItemShown(ui.startAgain.item, true)
 
     setItemShown(ui.accentBar.item, false)
+    this.applyScale(false)
     setItemShown(ui.meaning.item, false)
     setItemShown(ui.buttonRow.item, false)
 
@@ -406,6 +433,7 @@ export class BreathingRoomLevelCardUI extends BaseScriptComponent {
     setItemShown(ui.startAgain.item, true)
 
     setItemShown(ui.accentBar.item, false)
+    this.applyScale(false)
     setItemShown(ui.meaning.item, false)
     setItemShown(ui.buttonRow.item, false)
     setItemShown(ui.prompt.item, false)
@@ -419,6 +447,25 @@ export class BreathingRoomLevelCardUI extends BaseScriptComponent {
 
     ui.source.text.text = this.pushedSource
     setItemShown(ui.source.item, true)
+  }
+
+  private applyScale(shown: boolean): void {
+    const ui = this.ui
+    if (!ui) return
+    const show = shown && this.scaleLabels.length > 0
+    setItemShown(ui.scale.item, show)
+    if (!show) return
+    const dim = withAlpha(TEXT_SECONDARY, SCALE_DIM_ALPHA)
+    for (let i = 0; i < ui.scaleSteps.length; i++) {
+      const step = ui.scaleSteps[i]
+      const label = i < this.scaleLabels.length ? this.scaleLabels[i] : ""
+      setItemShown(step.item, label !== "")
+      if (label === "") continue
+      const active = i === this.scaleActive
+      step.text.text = label
+      step.text.weight = active ? TYPE.boldWeight : SCALE_REST_WEIGHT
+      setTextColor(step.text, active ? this.lastAccent : dim)
+    }
   }
 
   private applyFeelButtons(): void {
