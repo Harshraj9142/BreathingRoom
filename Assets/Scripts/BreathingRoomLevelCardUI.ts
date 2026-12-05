@@ -13,31 +13,16 @@
 // Built entirely with the project-local ./UIKitHelpers (UIKit 4.0 Flex layout, System3
 // buttons, Canvas + single +Z content layer). The tree is built under this.sceneObject
 // (the scene-authored "LevelCard" root) in onAwake; the panel starts hidden.
+//
+// Split across three files (size limit): this component (public API, pushed state,
+// feel/prompt/verdict renderers), BreathingRoomLevelCardTree.ts (layout + tree build)
+// and BreathingRoomLevelCardAnimator.ts (colour tweens, pulse, meaning hold/fade).
 
 import Event, {PublicApi} from "InteractionKit.lspkg/Utils/Event"
-import type {ButtonCell, CancelFunction, FlexBox, PanelShell, RectCell, TextCell} from "./UIKitHelpers"
-import {
-  addButtonCell,
-  addFlexBox,
-  addRectCell,
-  addTextCell,
-  buildPanelShell,
-  FlexAlign,
-  FlexDirection,
-  FlexJustify,
-  lerpColor,
-  placeFacingEye,
-  PLATE_EDGE,
-  positiveOr,
-  setItemShown,
-  setTextColor,
-  TEXT_PRIMARY,
-  TEXT_SECONDARY,
-  tween01,
-  tweenColor,
-  TYPE,
-  withAlpha
-} from "./UIKitHelpers"
+import {placeFacingEye, positiveOr, setItemShown, setTextColor, TEXT_PRIMARY, TEXT_SECONDARY} from "./UIKitHelpers"
+import {copyColor, LevelCardAnimator, restingBarColor} from "./BreathingRoomLevelCardAnimator"
+import type {CardIcons, CardTree} from "./BreathingRoomLevelCardTree"
+import {buildLevelCardTree, HEADER_EYE_H, HEADER_FEEL_H, setHeaderHeight} from "./BreathingRoomLevelCardTree"
 
 // ─── Defaults for numeric @inputs (a serialized-unset input arrives as 0) ─────
 
@@ -48,79 +33,7 @@ const DEFAULT_COLOR_TRANSITION_MS = 400
 const DEFAULT_MEANING_FADE_SEC = 0.8
 const DEFAULT_PULSE_SEC = 1.2
 
-// ─── Layout (cm) ────────────────────────────────────────────────────────────
-
-const PANEL_W = 40
-const PANEL_H = 31
-const PAD_X = 1.4
-const PAD_Y = 1.2
-const COLUMN_GAP = 0.6
-/** Column inner width: 40 - 2 * 1.4 = 37.2. */
-const INNER_W = PANEL_W - 2 * PAD_X
-
-const HEADER_FEEL_H = 9.0
-const HEADER_EYE_H = 6.0
-
-const NUMBER_W = 22.0
-const NUMBER_H = 9.0
-const ROUND_W = 22.0
-const ROUND_H = 6.0
-const START_AGAIN_W = 14
-const START_AGAIN_H = 6
-const START_AGAIN_ICON_CM = 2.0
-
-const ACCENT_BAR_H = 0.35
-const MEANING_H = 5.8
-const PROMPT_H = 6.0
-const VERDICT_H = 4.8
-const DETAIL_H = 3.0
-const SOURCE_H = 1.8
-
-const BUTTON_ROW_H = 6.5
-const BUTTON_ROW_GAP = 1.6
-const FEWER_W = 12
-const WIDE_BUTTON_W = 19.5
-const ROW_ICON_CM = 2.4
-
-// ─── Look ───────────────────────────────────────────────────────────────────
-
-/** Resting alpha of the accent bar; the pulse lifts it to 1 and back. */
-const ACCENT_BAR_ALPHA = 0.85
-/** Pulse peak: number scale 1 -> 1.05, backing edge towards the accent at 45 %. */
-const PULSE_SCALE_GAIN = 0.05
-const PULSE_EDGE_ALPHA = 0.45
-
 type CardMode = "none" | "feel" | "prompt" | "verdict"
-
-interface CardIcons {
-  replay: Texture | null
-  personRemove: Texture | null
-  personAdd: Texture | null
-  visibility: Texture | null
-}
-
-interface CardTree {
-  shell: PanelShell
-  header: FlexBox
-  number: TextCell
-  round: TextCell
-  startAgain: ButtonCell
-  accentBar: RectCell
-  meaning: TextCell
-  prompt: TextCell
-  verdict: TextCell
-  detail: TextCell
-  source: TextCell
-  buttonRow: FlexBox
-  fewer: ButtonCell
-  more: ButtonCell
-  testEye: ButtonCell
-}
-
-function copyColor(c: vec4 | null | undefined, fallback: vec4): vec4 {
-  const s = c ? c : fallback
-  return new vec4(s.x, s.y, s.z, s.w)
-}
 
 @component
 export class BreathingRoomLevelCardUI extends BaseScriptComponent {
@@ -165,6 +78,7 @@ export class BreathingRoomLevelCardUI extends BaseScriptComponent {
   // ─── Pushed state (stored at any time, rendered once built) ──────────────
 
   private ui: CardTree | null = null
+  private anim: LevelCardAnimator | null = null
   private visible = false
   private mode: CardMode = "none"
 
@@ -184,36 +98,33 @@ export class BreathingRoomLevelCardUI extends BaseScriptComponent {
   private canMore = true
   private canTestEye = false
 
-  // ─── Animation state (one cancel handle per animated property) ───────────
-
-  private numberColorCancel: CancelFunction | null = null
-  private barColorCancel: CancelFunction | null = null
-  private verdictColorCancel: CancelFunction | null = null
-  private meaningFadeCancel: CancelFunction | null = null
-  private pulseCancel: CancelFunction | null = null
-
-  private meaningHoldEvent: DelayedCallbackEvent | null = null
-  private meaningHoldArmed = false
-
-  /** Accent bar colour channel (tweened by showLevel); alpha comes from barPulse. */
-  private barColor: vec4 = withAlpha(TEXT_PRIMARY, ACCENT_BAR_ALPHA)
-  /** 0..1 pulse lift on the accent bar alpha (0.85 -> 1). */
-  private barPulse = 0
-  /** Backing edge colour at the pulse peak. */
-  private pulseEdgeTarget: vec4 = withAlpha(PLATE_EDGE, PLATE_EDGE.w)
-
   // ─── Lifecycle ────────────────────────────────────────────────────────────
 
   onAwake(): void {
     const icons = this.loadIcons()
+    const barColor = restingBarColor(TEXT_PRIMARY)
 
-    this.meaningHoldEvent = this.createEvent("DelayedCallbackEvent")
-    this.meaningHoldEvent.bind(() => this.onMeaningHoldElapsed())
-
-    this.ui = this.build(icons)
+    const ui = buildLevelCardTree(
+      this.sceneObject,
+      icons,
+      {number: this.lastAccent, bar: barColor, verdict: this.verdictAccent},
+      {
+        onStartAgain: () => this.onStartAgainEvent.invoke(),
+        onFewer: () => this.onFewerEvent.invoke(),
+        onMorePeople: () => this.onMorePeopleEvent.invoke(),
+        onTestMyEye: () => this.onTestMyEyeEvent.invoke()
+      }
+    )
+    this.anim = new LevelCardAnimator(
+      ui,
+      this.createEvent("DelayedCallbackEvent"),
+      () => this.mode === "feel",
+      barColor
+    )
+    this.ui = ui
     // Starts hidden; applyState renders whatever was pushed before the build and
     // then applies the requested visibility.
-    this.ui.shell.host.enabled = false
+    ui.shell.host.enabled = false
     this.applyState()
   }
 
@@ -260,18 +171,8 @@ export class BreathingRoomLevelCardUI extends BaseScriptComponent {
 
   /** One slow pulse of the accent (number scale, bar alpha, backing edge). Feel mode only. */
   public pulseAccent(): void {
-    if (!this.ui || this.mode !== "feel") return
-    this.cancelPulse()
-    this.pulseEdgeTarget = withAlpha(this.lastAccent, PULSE_EDGE_ALPHA)
-    this.pulseCancel = tween01(
-      positiveOr(this.pulseSec, DEFAULT_PULSE_SEC),
-      (t: number) => this.applyPulse(Math.sin(Math.PI * t)),
-      () => {
-        this.pulseCancel = null
-        this.applyPulse(0)
-      },
-      "linear"
-    )
+    if (!this.ui || !this.anim || this.mode !== "feel") return
+    this.anim.pulse(this.lastAccent, positiveOr(this.pulseSec, DEFAULT_PULSE_SEC))
   }
 
   /** Eye-test prompt mode: round, prompt and source. */
@@ -301,7 +202,7 @@ export class BreathingRoomLevelCardUI extends BaseScriptComponent {
     this.applyVisible()
   }
 
-  // ─── Build ────────────────────────────────────────────────────────────────
+  // ─── Icons (exact icon-selector paths, loaded in onAwake) ─────────────────
 
   private loadIcons(): CardIcons {
     return {
@@ -321,186 +222,6 @@ export class BreathingRoomLevelCardUI extends BaseScriptComponent {
     }
     if (!tex) print("BreathingRoomLevelCardUI: icon '" + name + "' did not load; using a text-only label")
     return tex ? tex : null
-  }
-
-  private build(icons: CardIcons): CardTree {
-    const shell = buildPanelShell(this.sceneObject, "LevelCardPanel", PANEL_W, PANEL_H, {
-      padX: PAD_X,
-      padY: PAD_Y,
-      gap: COLUMN_GAP
-    })
-    const col = shell.content
-
-    // 0 - header: number (feel) or round (eye test), Start again top-right always.
-    const header = addFlexBox(col, "LevelHeaderRow", FlexDirection.Row, INNER_W, HEADER_FEEL_H, {
-      justify: FlexJustify.SpaceBetween,
-      align: FlexAlign.Start,
-      order: 0
-    })
-    const number = addTextCell(header.so, "LevelNumberText", {
-      text: "",
-      emCm: TYPE.densityNumberEmCm,
-      color: this.lastAccent,
-      widthCm: NUMBER_W,
-      heightCm: NUMBER_H,
-      hAlign: "left",
-      vAlign: "center",
-      overflow: "shrink",
-      weight: TYPE.boldWeight,
-      order: 0
-    })
-    const round = addTextCell(header.so, "EyeTestRoundText", {
-      text: "",
-      emCm: TYPE.bodyEmCm,
-      color: TEXT_PRIMARY,
-      widthCm: ROUND_W,
-      heightCm: ROUND_H,
-      hAlign: "left",
-      vAlign: "center",
-      weight: TYPE.boldWeight,
-      order: 1
-    })
-    const startAgain = addButtonCell(header.so, "StartAgainButton", {
-      label: "Start again",
-      icon: icons.replay,
-      widthCm: START_AGAIN_W,
-      heightCm: START_AGAIN_H,
-      style: "Secondary",
-      labelEmCm: TYPE.labelMinEmCm,
-      iconCm: START_AGAIN_ICON_CM,
-      order: 9,
-      onPress: () => this.onStartAgainEvent.invoke()
-    })
-
-    // 1 - accent bar (feel).
-    const accentBar = addRectCell(col, "LevelAccentBar", INNER_W, ACCENT_BAR_H, this.barColor, {order: 1})
-
-    // 2 - meaning line (feel), two lines, fades after the hold.
-    const meaning = addTextCell(col, "LevelMeaningText", {
-      text: "",
-      emCm: TYPE.bodyEmCm,
-      color: TEXT_SECONDARY,
-      widthCm: INNER_W,
-      heightCm: MEANING_H,
-      hAlign: "left",
-      vAlign: "top",
-      overflow: "wrap",
-      order: 2
-    })
-
-    // 3 - eye-test prompt.
-    const prompt = addTextCell(col, "EyeTestPromptText", {
-      text: "",
-      emCm: TYPE.bodyEmCm,
-      color: TEXT_PRIMARY,
-      widthCm: INNER_W,
-      heightCm: PROMPT_H,
-      hAlign: "left",
-      vAlign: "top",
-      overflow: "wrap",
-      weight: TYPE.boldWeight,
-      order: 3
-    })
-
-    // 4 - eye-test verdict headline (text == pushed headline exactly).
-    const verdict = addTextCell(col, "EyeTestVerdictText", {
-      text: "",
-      emCm: TYPE.headlineEmCm,
-      color: this.verdictAccent,
-      widthCm: INNER_W,
-      heightCm: VERDICT_H,
-      hAlign: "left",
-      vAlign: "center",
-      overflow: "shrink",
-      weight: TYPE.boldWeight,
-      order: 4
-    })
-
-    // 5 - eye-test verdict detail.
-    const detail = addTextCell(col, "EyeTestDetailText", {
-      text: "",
-      emCm: TYPE.bodyEmCm,
-      color: TEXT_PRIMARY,
-      widthCm: INNER_W,
-      heightCm: DETAIL_H,
-      hAlign: "left",
-      vAlign: "top",
-      overflow: "wrap",
-      order: 5
-    })
-
-    // 6 - source (every mode), grows into the spare height.
-    const source = addTextCell(col, "LevelSourceText", {
-      text: "",
-      emCm: TYPE.sourceEmCm,
-      color: TEXT_SECONDARY,
-      widthCm: INNER_W,
-      heightCm: SOURCE_H,
-      hAlign: "left",
-      vAlign: "top",
-      overflow: "wrap",
-      grow: 1,
-      order: 6
-    })
-
-    // 7 - feel buttons.
-    const buttonRow = addFlexBox(col, "LevelButtonRow", FlexDirection.Row, INNER_W, BUTTON_ROW_H, {
-      justify: FlexJustify.Center,
-      gap: BUTTON_ROW_GAP,
-      align: FlexAlign.Center,
-      order: 7
-    })
-    const fewer = addButtonCell(buttonRow.so, "FewerButton", {
-      label: "Fewer",
-      icon: icons.personRemove,
-      widthCm: FEWER_W,
-      heightCm: BUTTON_ROW_H,
-      style: "Secondary",
-      labelEmCm: TYPE.labelEmCm,
-      iconCm: ROW_ICON_CM,
-      order: 0,
-      onPress: () => this.onFewerEvent.invoke()
-    })
-    const more = addButtonCell(buttonRow.so, "MorePeopleButton", {
-      label: "More people",
-      icon: icons.personAdd,
-      widthCm: WIDE_BUTTON_W,
-      heightCm: BUTTON_ROW_H,
-      style: "Primary",
-      labelEmCm: TYPE.labelEmCm,
-      iconCm: ROW_ICON_CM,
-      order: 1,
-      onPress: () => this.onMorePeopleEvent.invoke()
-    })
-    const testEye = addButtonCell(buttonRow.so, "TestMyEyeButton", {
-      label: "Test my eye",
-      icon: icons.visibility,
-      widthCm: WIDE_BUTTON_W,
-      heightCm: BUTTON_ROW_H,
-      style: "Primary",
-      labelEmCm: TYPE.labelEmCm,
-      iconCm: ROW_ICON_CM,
-      order: 2,
-      onPress: () => this.onTestMyEyeEvent.invoke()
-    })
-
-    return {
-      shell,
-      header,
-      number,
-      round,
-      startAgain,
-      accentBar,
-      meaning,
-      prompt,
-      verdict,
-      detail,
-      source,
-      buttonRow,
-      fewer,
-      more,
-      testEye
-    }
   }
 
   // ─── Render ───────────────────────────────────────────────────────────────
@@ -526,20 +247,21 @@ export class BreathingRoomLevelCardUI extends BaseScriptComponent {
 
   private renderFeel(animated: boolean, startMeaningHold: boolean): void {
     const ui = this.ui
-    if (!ui) return
+    const anim = this.anim
+    if (!ui || !anim) return
     // A pulse belongs to the level it was started for; a new level starts from rest.
-    this.cancelPulse()
-    this.cancelMeaningFade()
+    anim.cancelPulse()
+    anim.cancelMeaningFade()
 
-    this.setHeaderHeight(HEADER_FEEL_H)
+    setHeaderHeight(ui, HEADER_FEEL_H)
     setItemShown(ui.round.item, false)
     setItemShown(ui.number.item, true)
     setItemShown(ui.startAgain.item, true)
 
     ui.number.text.text = this.pushedNumber
     const sec = animated ? this.colorSec() : 0
-    this.tweenNumberColor(this.lastAccent, sec)
-    this.tweenBarColor(withAlpha(this.lastAccent, ACCENT_BAR_ALPHA), sec)
+    anim.tweenNumberColor(this.lastAccent, sec)
+    anim.tweenBarAccent(this.lastAccent, sec)
     setItemShown(ui.accentBar.item, true)
 
     ui.meaning.text.text = this.pushedMeaning
@@ -556,16 +278,22 @@ export class BreathingRoomLevelCardUI extends BaseScriptComponent {
     setItemShown(ui.buttonRow.item, true)
     this.applyFeelButtons()
 
-    if (startMeaningHold) this.restartMeaningHold()
+    if (startMeaningHold) {
+      anim.restartMeaningHold(
+        positiveOr(this.meaningHoldSec, DEFAULT_MEANING_HOLD_SEC),
+        positiveOr(this.meaningFadeSec, DEFAULT_MEANING_FADE_SEC)
+      )
+    }
   }
 
   private renderPrompt(): void {
     const ui = this.ui
-    if (!ui) return
-    this.cancelPulse()
-    this.cancelMeaningFade()
+    const anim = this.anim
+    if (!ui || !anim) return
+    anim.cancelPulse()
+    anim.cancelMeaningFade()
 
-    this.setHeaderHeight(HEADER_EYE_H)
+    setHeaderHeight(ui, HEADER_EYE_H)
     setItemShown(ui.number.item, false)
     ui.round.text.text = this.pushedRound
     setItemShown(ui.round.item, true)
@@ -575,10 +303,7 @@ export class BreathingRoomLevelCardUI extends BaseScriptComponent {
     setItemShown(ui.meaning.item, false)
     setItemShown(ui.buttonRow.item, false)
 
-    if (this.verdictColorCancel) {
-      this.verdictColorCancel()
-      this.verdictColorCancel = null
-    }
+    anim.cancelVerdictColor()
     ui.verdict.text.text = ""
     ui.detail.text.text = ""
     setItemShown(ui.verdict.item, false)
@@ -593,11 +318,12 @@ export class BreathingRoomLevelCardUI extends BaseScriptComponent {
 
   private renderVerdict(animated: boolean): void {
     const ui = this.ui
-    if (!ui) return
-    this.cancelPulse()
-    this.cancelMeaningFade()
+    const anim = this.anim
+    if (!ui || !anim) return
+    anim.cancelPulse()
+    anim.cancelMeaningFade()
 
-    this.setHeaderHeight(HEADER_EYE_H)
+    setHeaderHeight(ui, HEADER_EYE_H)
     setItemShown(ui.number.item, false)
     ui.round.text.text = this.pushedRound
     setItemShown(ui.round.item, true)
@@ -609,7 +335,7 @@ export class BreathingRoomLevelCardUI extends BaseScriptComponent {
     setItemShown(ui.prompt.item, false)
 
     ui.verdict.text.text = this.pushedHeadline
-    this.tweenVerdictColor(this.verdictAccent, animated ? this.colorSec() : 0)
+    anim.tweenVerdictColor(this.verdictAccent, animated ? this.colorSec() : 0)
     setItemShown(ui.verdict.item, true)
 
     ui.detail.text.text = this.pushedDetail
@@ -627,164 +353,7 @@ export class BreathingRoomLevelCardUI extends BaseScriptComponent {
     setItemShown(ui.testEye.item, !this.canMore && this.canTestEye)
   }
 
-  private setHeaderHeight(heightCm: number): void {
-    const ui = this.ui
-    if (!ui) return
-    ui.header.item.overrideHeight = heightCm
-    ui.header.layout.height = heightCm
-  }
-
   private colorSec(): number {
     return positiveOr(this.colorTransitionMs, DEFAULT_COLOR_TRANSITION_MS) / 1000
-  }
-
-  // ─── Colour tweens (finish exactly on the target) ─────────────────────────
-
-  private tweenNumberColor(target: vec4, sec: number): void {
-    const ui = this.ui
-    if (!ui) return
-    if (this.numberColorCancel) {
-      this.numberColorCancel()
-      this.numberColorCancel = null
-    }
-    const text = ui.number.text
-    if (sec <= 0) {
-      setTextColor(text, target)
-      return
-    }
-    const from = copyColor(text.textFill.color, target)
-    this.numberColorCancel = tweenColor(
-      from,
-      target,
-      sec,
-      (c: vec4) => setTextColor(text, c),
-      () => {
-        this.numberColorCancel = null
-        setTextColor(text, target)
-      }
-    )
-  }
-
-  private tweenBarColor(target: vec4, sec: number): void {
-    if (!this.ui) return
-    if (this.barColorCancel) {
-      this.barColorCancel()
-      this.barColorCancel = null
-    }
-    if (sec <= 0) {
-      this.barColor = copyColor(target, target)
-      this.applyBar()
-      return
-    }
-    const from = copyColor(this.barColor, target)
-    this.barColorCancel = tweenColor(
-      from,
-      target,
-      sec,
-      (c: vec4) => {
-        this.barColor = c
-        this.applyBar()
-      },
-      () => {
-        this.barColorCancel = null
-        this.barColor = copyColor(target, target)
-        this.applyBar()
-      }
-    )
-  }
-
-  private tweenVerdictColor(target: vec4, sec: number): void {
-    const ui = this.ui
-    if (!ui) return
-    if (this.verdictColorCancel) {
-      this.verdictColorCancel()
-      this.verdictColorCancel = null
-    }
-    const text = ui.verdict.text
-    if (sec <= 0) {
-      setTextColor(text, target)
-      return
-    }
-    const from = copyColor(text.textFill.color, target)
-    this.verdictColorCancel = tweenColor(
-      from,
-      target,
-      sec,
-      (c: vec4) => setTextColor(text, c),
-      () => {
-        this.verdictColorCancel = null
-        setTextColor(text, target)
-      }
-    )
-  }
-
-  /** Accent bar = tweened colour channel + pulse-lifted alpha (0.85 at rest). */
-  private applyBar(): void {
-    const ui = this.ui
-    if (!ui) return
-    const alpha = ACCENT_BAR_ALPHA + (1 - ACCENT_BAR_ALPHA) * this.barPulse
-    ui.accentBar.rect.backgroundColor = withAlpha(this.barColor, alpha)
-  }
-
-  // ─── Pulse ────────────────────────────────────────────────────────────────
-
-  /** s in 0..1 (0 = exact resting values). */
-  private applyPulse(s: number): void {
-    const ui = this.ui
-    if (!ui) return
-    const k = s > 0 ? 1 + PULSE_SCALE_GAIN * s : 1
-    ui.number.so.getTransform().setLocalScale(new vec3(k, k, k))
-    this.barPulse = s > 0 ? s : 0
-    this.applyBar()
-    ui.shell.backing.borderColor =
-      s > 0 ? lerpColor(PLATE_EDGE, this.pulseEdgeTarget, s) : withAlpha(PLATE_EDGE, PLATE_EDGE.w)
-  }
-
-  /** Stop a running pulse and restore the exact resting values. */
-  private cancelPulse(): void {
-    if (this.pulseCancel) {
-      this.pulseCancel()
-      this.pulseCancel = null
-    }
-    this.applyPulse(0)
-  }
-
-  // ─── Meaning line hold + fade (owned by this module) ──────────────────────
-
-  private restartMeaningHold(): void {
-    const ui = this.ui
-    if (!ui || !this.meaningHoldEvent) return
-    this.cancelMeaningFade()
-    setTextColor(ui.meaning.text, TEXT_SECONDARY)
-    this.meaningHoldArmed = true
-    this.meaningHoldEvent.reset(positiveOr(this.meaningHoldSec, DEFAULT_MEANING_HOLD_SEC))
-  }
-
-  /** Disarm the pending hold and stop a running fade (text string is kept). */
-  private cancelMeaningFade(): void {
-    this.meaningHoldArmed = false
-    if (this.meaningFadeCancel) {
-      this.meaningFadeCancel()
-      this.meaningFadeCancel = null
-    }
-  }
-
-  private onMeaningHoldElapsed(): void {
-    const ui = this.ui
-    if (!ui || !this.meaningHoldArmed || this.mode !== "feel") return
-    this.meaningHoldArmed = false
-    if (this.meaningFadeCancel) {
-      this.meaningFadeCancel()
-      this.meaningFadeCancel = null
-    }
-    const text = ui.meaning.text
-    this.meaningFadeCancel = tween01(
-      positiveOr(this.meaningFadeSec, DEFAULT_MEANING_FADE_SEC),
-      (t: number) => setTextColor(text, withAlpha(TEXT_SECONDARY, 1 - t)),
-      () => {
-        this.meaningFadeCancel = null
-        setTextColor(text, withAlpha(TEXT_SECONDARY, 0))
-      }
-    )
   }
 }

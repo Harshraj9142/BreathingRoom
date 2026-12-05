@@ -7,7 +7,11 @@
 // did not pass (its header stamps "LS 5.25", not this exact build), and its dark
 // card palette contradicts the additive light palette in devpost/PLAN.md section 4.
 //
-// Non-component module. Only the BreathingRoom*UI.ts modules import it.
+// Non-component module. Only the BreathingRoom*UI.ts modules (and their
+// BreathingRoomLevelCard*.ts parts) import it.
+// Size: ~550 lines because it is the single home for the shared UIKit doctrine below
+// (theme, palette, type scale, depth, Flex/Text/Rect/Button cells, placement, tweens);
+// splitting it would scatter that doctrine across files the modules must all agree on.
 //
 // Doctrine encoded here (keep it in one place):
 //   * Theme is System 3.0 ("System3"), passed to Button.setVariant BEFORE initialize().
@@ -20,6 +24,11 @@
 //     writes localScale = allocated / override and stretches glyphs.
 //   * Panels: one host carries a Canvas (Hierarchy sorting) + the backing + the
 //     content layer; the content layer gets ONE absolute +Z (CONTENT_Z_CM).
+//   * Every translucent RoundedRectangle sets blendMode = RoundedRectBlendMode.Normal.
+//     UIKit 4.0 defaults it to Disabled (opaque): a 6 % plate then paints solid white.
+//     The panel backing also turns depthWrite off, so it never hides what is behind it.
+//   * Buttons debounce onTriggerUp (PRESS_DEBOUNCE_SEC): two interactors (far-field ray
+//     + direct pinch) can each end one press, which must count as one press.
 //   * Raw Component.Text is used for every named, coloured or live text
 //     (LEAF reads Component.Text by SceneObject name). Its size comes from
 //     StudioLib.d.ts: in world space the em square in cm is size / 43.886.
@@ -35,7 +44,7 @@ import {FlexLayout} from "UIKit.lspkg/Scripts/Components/Layout2D/Flex/FlexLayou
 import {FlexAlign, FlexAlignSelf, FlexDirection, FlexJustify} from "UIKit.lspkg/Scripts/Components/Layout2D/Flex/FlexTypes"
 import {CanvasController} from "UIKit.lspkg/Scripts/Utility/CanvasController"
 import {createChildSceneObjectWithParentLayer} from "UIKit.lspkg/Scripts/Utility/SceneUtilities"
-import {RoundedRectangle} from "UIKit.lspkg/Scripts/Visuals/RoundedRectangle/RoundedRectangle"
+import {RoundedRectangle, RoundedRectBlendMode} from "UIKit.lspkg/Scripts/Visuals/RoundedRectangle/RoundedRectangle"
 
 // ─── Theme ──────────────────────────────────────────────────────────────────
 
@@ -215,11 +224,19 @@ export function buildPanelShell(
   const backing = backingObject.createComponent(RoundedRectangle.getTypeName()) as RoundedRectangle
   backing.size = new vec2(widthCm, heightCm)
   backing.cornerRadius = opts?.cornerCm ?? PLATE_CORNER_CM
+  // UIKit 4.0 RoundedRectangle defaults to RoundedRectBlendMode.Disabled (opaque), which
+  // ignores PLATE_FILL's 6 % alpha and paints a solid white plate. Normal = alpha blend.
+  backing.blendMode = RoundedRectBlendMode.Normal
   backing.gradient = false
   backing.backgroundColor = PLATE_FILL
   backing.border = true
   backing.borderSize = PLATE_EDGE_CM
   backing.borderColor = PLATE_EDGE
+  // The stock material writes depth; a faint plate must never hide the crowd behind it.
+  // (onInitialized is a ReplayEvent; UIKit carries direct pass writes across variant swaps.)
+  backing.onInitialized.add(() => {
+    backing.renderMeshVisual.mainPass.depthWrite = false
+  })
 
   const content = makeChild(host, name + "Content")
   content.getTransform().setLocalPosition(new vec3(0, 0, CONTENT_Z_CM))
@@ -361,7 +378,11 @@ export interface RectCell {
   item: FlexItem | null
 }
 
-/** A flat RoundedRectangle cell (accent bar, divider). ShapeHandler sizes it. */
+/**
+ * A flat RoundedRectangle cell (accent bar, divider). ShapeHandler sizes it.
+ * Always alpha-blended (RoundedRectBlendMode.Normal): its colour can carry alpha < 1
+ * (the accent bar rests at 85 %), and the UIKit default (Disabled) would draw it opaque.
+ */
 export function addRectCell(
   parent: SceneObject,
   name: string,
@@ -374,6 +395,7 @@ export function addRectCell(
   const rect = so.createComponent(RoundedRectangle.getTypeName()) as RoundedRectangle
   rect.size = new vec2(widthCm, heightCm)
   rect.cornerRadius = opts?.cornerCm ?? Math.min(widthCm, heightCm) / 2
+  rect.blendMode = RoundedRectBlendMode.Normal
   rect.gradient = false
   rect.border = false
   rect.backgroundColor = color
@@ -386,6 +408,28 @@ export function addRectCell(
 }
 
 // ─── Buttons ────────────────────────────────────────────────────────────────
+
+/**
+ * A second onTriggerUp on ANY button within this many seconds of the last accepted
+ * press is dropped. UIKit pairs one onTriggerUp with each onTriggerDown per interactor,
+ * but one pinch can reach a button through two interactors (far-field ray + direct
+ * pinch of the same hand). The lock is shared by every button, not kept per button:
+ * the first press can swap the button under the hand (More people becomes Test my eye
+ * at 6 per m²), and the second interactor's release then lands on the new button.
+ */
+export const PRESS_DEBOUNCE_SEC = 0.3
+
+// Shared press lock for every button built by addButtonCell (see PRESS_DEBOUNCE_SEC).
+let lastAcceptedPressSec = -1
+
+function acceptPress(): boolean {
+  const now = getTime()
+  const dt = now - lastAcceptedPressSec
+  // dt < 0 means the lens clock restarted under a still-loaded module: accept and re-arm.
+  if (lastAcceptedPressSec >= 0 && dt >= 0 && dt < PRESS_DEBOUNCE_SEC) return false
+  lastAcceptedPressSec = now
+  return true
+}
 
 export interface ButtonCellOpts extends ItemOpts {
   label: string
@@ -412,7 +456,8 @@ export interface ButtonCell {
  * A UIKit Button on its own named SceneObject (the Interactable lives on that
  * object, so LEAF finds it by name). Order: setVariant -> setIsToggleable ->
  * size -> initialize() -> onTriggerUp wiring -> companion ElementContent.
- * Hover/press highlight comes from the System 3.0 style.
+ * Hover/press highlight comes from the System 3.0 style. opts.onPress runs only if
+ * no button press was accepted in the last PRESS_DEBOUNCE_SEC (getTime(), seconds).
  */
 export function addButtonCell(parent: SceneObject, name: string, opts: ButtonCellOpts): ButtonCell {
   const so = makeChild(parent, name)
@@ -421,7 +466,10 @@ export function addButtonCell(parent: SceneObject, name: string, opts: ButtonCel
   if (opts.toggleable) button.setIsToggleable(true)
   button.size = new vec3(opts.widthCm, opts.heightCm, 1)
   button.initialize()
-  button.onTriggerUp.add(() => opts.onPress())
+  button.onTriggerUp.add(() => {
+    if (!acceptPress()) return
+    opts.onPress()
+  })
 
   const content = addContentToElement(so, {
     text: opts.label,
@@ -509,5 +557,6 @@ export {
   FlexJustify,
   FlexLayout,
   IconLayout,
-  RoundedRectangle
+  RoundedRectangle,
+  RoundedRectBlendMode
 }
