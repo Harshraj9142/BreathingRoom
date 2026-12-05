@@ -74,16 +74,16 @@ const SCORE_W = 27
 const BEST_W = 20
 const BEST_H = 3.0
 const MAX_CHIPS = 6 // clampRoundCount allows 3..6 rounds
-const CHIP_EM = 1.55
+const CHIP_EM = 1.45
 const CHIP_H = 5.0
-const CHIP_W = 5.6
+const CHIP_W = 6.0
 /** Review chips pop in one by one after the card: delay, each chip's pop, and the stagger. */
 const CHIP_POP_DELAY_SEC = 0.2
 const CHIP_POP_SEC = 0.28
 const CHIP_STAGGER_SEC = 0.12
-/** Gap between chips: wide for up to 5 rounds (5 * 5.6 + 4 * 1.4 = 33.6), tight for 6 (36.6). */
-const CHIP_GAP_WIDE = 1.4
-const CHIP_GAP_TIGHT = 0.6
+/** Gap between chips: wide for up to 5 rounds (5 * 6 + 4 * 1.2 = 34.8), tight for 6 (6 * 6 + 5 * 0.4 = 38). */
+const CHIP_GAP_WIDE = 1.2
+const CHIP_GAP_TIGHT = 0.4
 const ROW_ICON_CM = 2.2
 const ROW_GAP = 0.9
 const ROW_TEXT_W = INNER_W - ROW_ICON_CM - ROW_GAP
@@ -316,7 +316,7 @@ export class BreathingRoomSummaryCardUI extends BaseScriptComponent {
         text: "",
         emCm: CHIP_EM,
         color: TEXT_PRIMARY,
-        widthCm: CHIP_W - 0.6,
+        widthCm: CHIP_W - 0.9,
         heightCm: CHIP_H,
         hAlign: "center",
         vAlign: "center",
