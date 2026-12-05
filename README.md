@@ -12,12 +12,14 @@ square metre, then **trains your eye** to judge crowd density from the outside.
 [![TypeScript](https://img.shields.io/badge/TypeScript-Lens%20scripts-3178C6?style=flat-square&logo=typescript&logoColor=white)](Assets/Scripts)
 [![Node tests](https://img.shields.io/badge/Node%20tests-54%20passing-2EA44F?style=flat-square&logo=nodedotjs&logoColor=white)](tests)
 [![LEAF tests](https://img.shields.io/badge/LEAF%20tests-5%20of%205%20pass-2EA44F?style=flat-square)](Assets/Tests)
+[![Web version](https://img.shields.io/badge/Web-three.js%20%C2%B7%20Vite-000000?style=flat-square&logo=vercel&logoColor=white)](#try-it-in-your-browser)
 [![Learn AR with SPECS](https://img.shields.io/badge/Devpost-Learn%20AR%20with%20SPECS-003E54?style=flat-square&logo=devpost&logoColor=white)](https://devpost.com/)
 
 <img src="docs/screenshots/feel-6-per-m2.webp" alt="Standing inside a crowd at 6 people per square metre; the level card reads 6 per m² in red" width="640">
 
-**[Demo video](#demo-video)** · **[Try it](#try-it-in-3-minutes)** · **[What you see](#what-you-see)** ·
-**[How it works](#how-it-works)** · **[Tests](#tests)** · **[Sources](#where-every-number-comes-from)**
+**[Demo video](#demo-video)** · **[Try it](#try-it-in-3-minutes)** · **[In your browser](#try-it-in-your-browser)** ·
+**[What you see](#what-you-see)** · **[How it works](#how-it-works)** · **[Tests](#tests)** ·
+**[Sources](#where-every-number-comes-from)**
 
 </div>
 
@@ -28,6 +30,7 @@ square metre, then **trains your eye** to judge crowd density from the outside.
 - [Why this exists](#why-this-exists)
 - [The experience](#the-experience)
 - [Try it in 3 minutes](#try-it-in-3-minutes)
+- [Try it in your browser](#try-it-in-your-browser)
 - [What you see](#what-you-see)
 - [The four levels](#the-four-levels)
 - [The eye test](#the-eye-test)
@@ -141,6 +144,79 @@ to run the Node tests.
 ### Demo video
 
 _Link added at submission._
+
+---
+
+## Try it in your browser
+
+No Spectacles? The repository also holds a **website** ([`web/`](web)) with a browser version of the
+Lens. It does not copy the Lens's logic: it **imports the same TypeScript** from
+[`Assets/Scripts`](Assets/Scripts), so the crowd you see in the browser is built by the same layout,
+clearance, motion, mesh and state code that runs on Spectacles and that the Node tests check.
+
+```mermaid
+flowchart LR
+    subgraph Shared["Assets/Scripts: pure TypeScript, no Lens Studio imports"]
+        direction TB
+        L["CrowdLayout"]
+        G["BreathingRoomGeometry"]
+        M["BreathingRoomCrowdMotion"]
+        F["BreathingRoomFigureMesh"]
+        S["BreathingRoomState"]
+    end
+    SFX[("Assets/GeneratedSFX<br/>murmur · heartbeat · tones")]
+
+    Shared --> Lens["<b>The Lens</b><br/>Lens Studio · UIKit · InteractionKit"]
+    Shared --> Web["<b>web/</b><br/>three.js · Vite · Web Audio"]
+    Shared --> Tests["<b>tests/</b><br/>54 Node tests"]
+    SFX --> Lens
+    SFX --> Web
+    Web -->|vercel.json| Vercel(["Vercel"])
+```
+
+| | On Spectacles | In the browser |
+|---|---|---|
+| **The crowd** | Life-size, all around you | The same layouts and people, seen from 160 cm eye height |
+| **Buttons** | Pinch | Click or tap |
+| **Looking around** | Turn your head | Drag, or use the arrow keys |
+| **Reaching out** | Your tracked hand lights whoever it goes into | Point at someone with the mouse, or tap them on a phone |
+| **Sound** | Spatial murmur, heartbeat and tones | The same sound files, off until you switch them on |
+| **Best score** | Persistent storage on the device | `localStorage` in the browser |
+| **Extra** | | A *From above* map with the 1 m grid, the count square and where you are looking |
+
+The page around it explains the four levels, shows the Lens captures, and lists every source.
+
+### Run it locally
+
+**You need:** Node.js 20.19 or newer.
+
+```bash
+cd web
+npm install
+npm run dev        # http://localhost:5173
+npm run build      # production build in web/dist
+npm run typecheck  # type-checks the site and the shared Lens modules
+```
+
+### Deploy on Vercel
+
+[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https://github.com/Harshraj9142/BreathingRoom)
+
+1. On [vercel.com/new](https://vercel.com/new), import this repository.
+2. Leave **Root Directory** as the repository root and press **Deploy**.
+   [`vercel.json`](vercel.json) already sets the install command, the build command and the output
+   folder (`web/dist`).
+3. Done. Every push to `main` deploys again.
+
+From the command line instead: `npx vercel` for a preview, `npx vercel --prod` for production, both
+from the repository root.
+
+> [!NOTE]
+> The site imports files from outside `web/`, which is why the root directory stays at the repository
+> root. [`.vercelignore`](.vercelignore) keeps the upload small: Vercel gets `web/`, `Assets/Scripts`,
+> `Assets/GeneratedSFX` and `docs/screenshots`, and skips the packages, materials and tests.
+> Social previews use the production domain automatically. On another host, set `SITE_URL` when you
+> build. To embed the demo video, put its YouTube id in [`web/src/config.ts`](web/src/config.ts).
 
 ---
 
@@ -439,6 +515,8 @@ flowchart LR
 3. **Iterate.** Each later pass (the people built in code, the push, the intro, the review chips, the
    heartbeat, touch) ran the same loop through the MCP tools: recompile, run the preview, pinch the
    buttons, capture the screen, run LEAF, fix. Every pass ended with both test suites passing.
+4. **Share.** The website in `web/` reuses the Lens's pure modules as they are, so anyone can try the
+   crowd in a browser.
 
 ---
 
@@ -497,10 +575,17 @@ BreathingRoom/
 ├── Packages/                   UIKit, InteractionKit, Motion, Icons, LEAF (+ Bitmoji 3D for LEAF)
 ├── tests/                      Node tests for the pure modules (npm test)
 ├── tools/heartbeat.py          heartbeat synthesiser
+├── web/                        the website: browser version of the Lens (Vite + three.js)
+│   ├── index.html              the landing page
+│   ├── src/main.ts             page sections: levels, gallery, links
+│   ├── src/experience/         the crowd in three.js, flow, sound, From above map
+│   └── public/                 favicon and social preview image
+├── vercel.json                 Vercel build settings (install, build, output)
+├── .vercelignore               what Vercel skips when it uploads
 ├── docs/
 │   ├── project-plan.md         full plan: UI system, done criteria, sources
 │   ├── planning-answers.md     answers given to plan-lens
-│   └── screenshots/            Lens captures used in this README
+│   └── screenshots/            Lens captures used in this README and on the site
 └── devpost/
     └── design-brief.md         the design brief the Lens was built from
 ```
