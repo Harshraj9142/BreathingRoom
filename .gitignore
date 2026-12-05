@@ -30,3 +30,18 @@ node_modules/
 ls-live-instance.json
 ls-live-instance.json.tmp
 # END Lens Studio managed Agents-Docs block
+
+# Added by Lens Studio (LEAF plugin)
+leaf_plugin_settings.json
+
+# Breathing Room: editor and agent tooling, not part of the Lens
+# Preview-tool helpers that the Lens Studio MCP server installs on demand
+Packages/AiPreviewAgentInspect.lspkg
+Packages/AiPreviewAgentInspect.lspkg.meta
+Packages/AiPreviewAgentInteract.lspkg
+Packages/AiPreviewAgentInteract.lspkg.meta
+# LEAF editor panel (the Lens Studio plugin keeps its own copy)
+Plugins/
+# VirtualScene dump and the local sound generator scripts (they point at a local CLAD install)
+.virtual-scene.json
+tempAssetGen/

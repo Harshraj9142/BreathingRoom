@@ -11,6 +11,7 @@
     - !<own> 387548c3-eb69-4893-8548-3f9ab5a4abd6
     - !<own> 861d2c84-12a8-4f38-bafd-88de2aae6453
     - !<own> 1525eca0-6da7-4169-826d-d9044cefd407
+    - !<own> 66b01c5d-58b7-4219-bced-d6986f49344d
   layers: !<Layers/267ee9a7-aff2-4f9d-9a49-f71214747d03>
     userLayers:
       - id: 1
@@ -1146,6 +1147,21 @@
     - !<own> 80574bd1-697b-4bb5-b9ce-13b340146d82
   Components:
     - !<own> ccf4d3bc-d3c2-4580-b9c5-62f164ef7eef
+- !<SceneObject/66b01c5d-58b7-4219-bced-d6986f49344d>
+  PrefabRemaps:
+    []
+  Name: LeafIndex
+  Enabled: true
+  Layers: 1
+  LocalTransform: !<TransformEntity>
+    Position: {x: 0.000000, y: 0.000000, z: 0.000000}
+    Rotation: {x: 0.000000, y: 0.000000, z: 0.000000}
+    Scale: {x: 1.000000, y: 1.000000, z: 1.000000}
+    HasSegmentScaleCompensation: false
+  Children:
+    []
+  Components:
+    - !<own> fcb86cdd-8aa2-4f69-8e2b-a5bf315e069a
 - !<SceneObject/6a7a67db-5675-49bb-8f31-ba0588e3cffc>
   PrefabRemaps:
     []
@@ -2688,6 +2704,22 @@
     - !<own> a7526b33-fca3-4f28-8e32-b0e9aa13c4b4
   Components:
     []
+- !<ScriptComponent/fcb86cdd-8aa2-4f69-8e2b-a5bf315e069a>
+  PrefabRemaps:
+    []
+  Name: BreathingRoomLeafIndex
+  Enabled: true
+  ScriptAsset: !<reference> 575543d7-5911-4043-8225-49a9827fa45d
+  ScriptInputsDefault:
+    {}
+  ScriptTypesDefault:
+    {}
+  ScriptInputs:
+    "":
+      {}
+  ScriptTypes:
+    "":
+      {}
 - !<SceneObject/fcc185fc-4e88-4e9e-9c71-40bd83b1b0ed>
   PrefabRemaps:
     []
