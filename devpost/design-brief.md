@@ -7,7 +7,7 @@ status: approved
 <!-- Filled in from Harsh's plan-lens answers (docs/planning-answers.md) and his plan (docs/project-plan.md). Values he didn't choose are marked (default). -->
 
 ## The one spatial moment
-I'm standing in an empty square. Each pinch fills in life-size people around me: 1, 2, 4, then 6 per square metre. A glowing 1 m square on the floor just ahead always holds exactly that many people. At 6, that square splits into six tiles, each 50 cm wide and 33 cm deep, narrower than the 60 cm a standing adult takes up, the card turns red and reads "Jammed so tight you can no longer choose where you go." I turn my head and there is nowhere to step.
+I'm standing in an empty square. Each pinch fills in life-size people around me: 1, 2, 4, then 6 per square metre. A glowing 1 m square on the floor just ahead always holds exactly that many people. At 6, that square splits into six tiles, each 50 cm wide and 33 cm deep, and the card turns red and reads "Jammed so tight you can no longer choose where you go." I turn my head and there is nowhere to step.
 
 ## Why it belongs on glasses
 - Uses: draws in the world (the crowd stands around my own body at real size) and leaves my body free (I turn and look over shoulders).
@@ -21,7 +21,7 @@ I'm standing in an empty square. Each pinch fills in life-size people around me:
 ## Where things live
 - Where the user is looking during the main task: ahead and a little down, at the level card and the count square in front of them, then turning their head to see the crowd around them.
 - Crowd (Feel mode): a 6 × 6 m patch on the floor around me. People are 140 to 190 cm tall and all face the same way, as if towards a stage. One slot of the grid is mine, so the people in my own square metre are density minus one. Figure meshes use a 45 × 28 cm footprint so they never intersect (a modelling choice, not a claim). No figure comes closer than 25 cm to my eyes.
-- Count square: a 100 × 100 cm outline on the floor, line about 1.2 cm wide, glowing in the level colour. Its centre is 70 to 100 cm in front of me. At each level it glides (400 ms) to line up with the new crowd's grid, so it always holds exactly that many people. At each level it splits into N faint tiles (the space each person gets), with a 60 × 30 cm oval showing the floor space one standing adult takes up.
+- Count square: a 100 × 100 cm outline on the floor, line about 1.2 cm wide, glowing in the level colour. Its centre is 70 to 100 cm in front of me. At each level it glides (400 ms) to line up with the new crowd's grid, so it always holds exactly that many people. At each level it splits into N faint tiles (the space each person gets), with a 60 × 30 cm oval as a rough outline of one standing person (a drawing aid, not a claim).
 - Level card: about 36 × 20 cm, 100 cm ahead and 20 cm below eye level, just above the count square, facing me. It shows the big number (`4 / m²`), one meaning line and a small source line.
 - Card buttons: on the card's lower edge, each at least 10 × 6 cm with labels about 2.4 cm tall.
 - Eye test: I stand behind a glowing barrier line on the floor at my feet. A 3 × 3 m crowd starts 3 m ahead (its near edge at 3 m). The three answer buttons sit 80 cm ahead and 25 cm below eye level.
