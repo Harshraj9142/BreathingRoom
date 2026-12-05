@@ -469,6 +469,29 @@
     []
   Components:
     []
+- !<ScriptComponent/1a05a876-f01f-41c0-8f98-c2a14a672e4d>
+  PrefabRemaps:
+    []
+  Name: BreathingRoomFloorGuides
+  Enabled: true
+  ScriptAsset: !<reference> d5431c61-c53b-415b-9de9-bdcef54e83a9
+  ScriptInputsDefault:
+    lineWidthCm: true
+    tileAlpha: true
+    ovalAlpha: true
+    glideMs: true
+  ScriptTypesDefault:
+    {}
+  ScriptInputs:
+    "":
+      floorMaterial: !<reference.Material> 07b4e11d-1f32-46ae-98ee-30a08f241c4e
+      lineWidthCm: 1.200000
+      tileAlpha: 0.120000
+      ovalAlpha: 0.250000
+      glideMs: !<float> 400.000000
+  ScriptTypes:
+    "":
+      {}
 - !<SceneObject/1d39d8e3-ad57-4d02-b7c9-160e07a5596a>
   PrefabRemaps:
     []
@@ -481,7 +504,9 @@
     Scale: {x: 1.000000, y: 1.000000, z: 1.000000}
     HasSegmentScaleCompensation: false
   Children:
-    []
+    - !<own> 20542401-a073-40e3-a7c3-bdcbab08205f
+    - !<own> e5d8517c-37ce-46a4-9565-001a21eab092
+    - !<own> b0ea5142-b3b0-4cfe-a178-82ac824aad55
   Components:
     []
 - !<RenderMeshVisual/1f969daa-5809-4500-b314-98d91ccba131>
@@ -519,6 +544,21 @@
     []
   Components:
     - !<own> e1031f7e-3474-489f-a529-282f7192f812
+- !<SceneObject/20542401-a073-40e3-a7c3-bdcbab08205f>
+  PrefabRemaps:
+    []
+  Name: CrowdFigures
+  Enabled: true
+  Layers: 1
+  LocalTransform: !<TransformEntity>
+    Position: {x: 0.000000, y: 0.000000, z: 0.000000}
+    Rotation: {x: 0.000000, y: 0.000000, z: 0.000000}
+    Scale: {x: 1.000000, y: 1.000000, z: 1.000000}
+    HasSegmentScaleCompensation: false
+  Children:
+    []
+  Components:
+    - !<own> a8a18455-736c-4c73-b767-6a85c92ab03d
 - !<SceneObject/23018601-1041-4785-a20e-9ad5ab722f95>
   PrefabRemaps:
     []
@@ -782,6 +822,29 @@
     []
   Components:
     - !<own> 50e9fa2c-5464-4f29-b25b-5e9b19242007
+- !<ScriptComponent/3a36cd5d-b35f-4d0d-aa7b-b8ded049aa30>
+  PrefabRemaps:
+    []
+  Name: BreathingRoomEyeTestController
+  Enabled: true
+  ScriptAsset: !<reference> 0c8209a9-df7b-45cd-bad1-8b564ce30cb8
+  ScriptInputsDefault:
+    headIntervalMs: true
+    crowdAheadCm: true
+    crowdSizeCm: true
+  ScriptTypesDefault:
+    {}
+  ScriptInputs:
+    "":
+      crowd: !<MappingBased.AssignableType_1> a8a18455-736c-4c73-b767-6a85c92ab03d
+      floor: !<MappingBased.AssignableType_2> 1a05a876-f01f-41c0-8f98-c2a14a672e4d
+      audio: !<MappingBased.AssignableType_3> 710d20fd-34ea-4217-b030-2149fd1a44fc
+      headIntervalMs: !<float> 350.000000
+      crowdAheadCm: !<float> 300.000000
+      crowdSizeCm: !<float> 300.000000
+  ScriptTypes:
+    "":
+      {}
 - !<SceneObject/3a794764-c758-4d72-9d89-bf3ed978113f>
   PrefabRemaps:
     []
@@ -939,22 +1002,17 @@
   Enabled: true
   ScriptAsset: !<reference> 72c58e0e-7604-4c79-b817-ad354ffeee6f
   ScriptInputsDefault:
-    aheadCm: true
-    belowEyeCm: true
-    meaningHoldSec: true
-    colorTransitionMs: true
-    meaningFadeSec: true
-    pulseSec: true
+    {}
   ScriptTypesDefault:
     {}
   ScriptInputs:
     "":
-      aheadCm: !<float> 0.000000
-      belowEyeCm: !<float> 0.000000
-      meaningHoldSec: !<float> 0.000000
-      colorTransitionMs: !<float> 0.000000
-      meaningFadeSec: !<float> 0.000000
-      pulseSec: !<float> 0.000000
+      aheadCm: !<float> 100.000000
+      belowEyeCm: !<float> 20.000000
+      meaningHoldSec: !<float> 6.000000
+      colorTransitionMs: !<float> 400.000000
+      meaningFadeSec: 0.800000
+      pulseSec: 1.200000
   ScriptTypes:
     "":
       {}
@@ -1177,7 +1235,7 @@
   Children:
     []
   Components:
-    []
+    - !<own> 777250a2-1bc8-40cd-b639-c05f58de3948
 - !<SceneObject/7037a633-4899-4f2e-bc97-2e3f35395687>
   PrefabRemaps:
     []
@@ -1193,6 +1251,38 @@
     - !<own> 6dbaab8f-d98a-4f36-b836-1d7c8a0cca87
   Components:
     []
+- !<ScriptComponent/710d20fd-34ea-4217-b030-2149fd1a44fc>
+  PrefabRemaps:
+    []
+  Name: BreathingRoomAudioController
+  Enabled: true
+  ScriptAsset: !<reference> ac8c16a5-4733-4499-8f46-3898faa92853
+  ScriptInputsDefault:
+    murmurAt1: true
+    murmurAt2: true
+    murmurAt4: true
+    murmurAt6: true
+    eyeTestMurmur: true
+    sfxVolume: true
+    spatialMurmur: true
+  ScriptTypesDefault:
+    {}
+  ScriptInputs:
+    "":
+      murmurTrack: !<reference.AudioTrackAsset> e0bf255d-69dd-447b-9329-c2c147a9ff6a
+      tickTrack: !<reference.AudioTrackAsset> 2c283db0-c42b-4af5-a689-b4e36943acad
+      rightTrack: !<reference.AudioTrackAsset> 79770650-3889-4755-ba89-f759824ff0af
+      wrongTrack: !<reference.AudioTrackAsset> c9c2f14a-1d9b-482f-a4e1-1e83362530b6
+      murmurAt1: 0.100000
+      murmurAt2: 0.250000
+      murmurAt4: 0.550000
+      murmurAt6: 0.850000
+      eyeTestMurmur: 0.200000
+      sfxVolume: 0.800000
+      spatialMurmur: true
+  ScriptTypes:
+    "":
+      {}
 - !<SceneObject/71e47ae8-e7da-438c-be22-b495f0fbd4fe>
   PrefabRemaps:
     []
@@ -1238,6 +1328,43 @@
     - !<own> 241be3d8-6f45-47d7-8b71-53778e375dc2
   Components:
     []
+- !<ScriptComponent/777250a2-1bc8-40cd-b639-c05f58de3948>
+  PrefabRemaps:
+    []
+  Name: BreathingRoomMain
+  Enabled: true
+  ScriptAsset: !<reference> 3e0ff22e-4c3d-4866-9a5e-e0abd3748323
+  ScriptInputsDefault:
+    eyeHeightCm: true
+    patchSizeM: true
+    calmColor: true
+    risingColor: true
+    dangerColor: true
+    roundCount: true
+    debugColliders: true
+  ScriptTypesDefault:
+    {}
+  ScriptInputs:
+    "":
+      eyeHeightCm: !<float> 160.000000
+      patchSizeM: !<float> 6.000000
+      calmColor: !<Vec4> {x: 0.424000, y: 1.000000, z: 0.769000, w: 1.000000}
+      risingColor: !<Vec4> {x: 1.000000, y: 0.784000, z: 0.341000, w: 1.000000}
+      dangerColor: !<Vec4> {x: 1.000000, y: 0.302000, z: 0.427000, w: 1.000000}
+      roundCount: !<float> 5.000000
+      debugColliders: false
+      cameraObject: !<reference.SceneObject> 00000000-0000-0065-0000-000000000064
+      stageRoot: !<reference.SceneObject> 1d39d8e3-ad57-4d02-b7c9-160e07a5596a
+      crowd: !<MappingBased.AssignableType_1> a8a18455-736c-4c73-b767-6a85c92ab03d
+      floor: !<MappingBased.AssignableType_2> 1a05a876-f01f-41c0-8f98-c2a14a672e4d
+      audio: !<MappingBased.AssignableType_3> 710d20fd-34ea-4217-b030-2149fd1a44fc
+      eyeTest: !<MappingBased.AssignableType_4> 3a36cd5d-b35f-4d0d-aa7b-b8ded049aa30
+      levelCard: !<MappingBased.AssignableType_5> 50e9fa2c-5464-4f29-b25b-5e9b19242007
+      eyeTestAnswers: !<MappingBased.AssignableType_6> fd00cbee-cfea-432f-b4ea-b53f6d3454d4
+      summaryCard: !<MappingBased.AssignableType_7> b066805e-95fd-4729-ad59-8d92f6843b46
+  ScriptTypes:
+    "":
+      {}
 - !<SceneObject/77a79970-63f4-4c7c-984a-539d2ef0c92a>
   PrefabRemaps:
     []
@@ -1569,7 +1696,7 @@
   Children:
     []
   Components:
-    []
+    - !<own> 3a36cd5d-b35f-4d0d-aa7b-b8ded049aa30
 - !<SceneObject/988c408a-99dc-47e6-b7c4-efbf4bf8dc3c>
   PrefabRemaps:
     []
@@ -1755,6 +1882,33 @@
     - !<own> 0c355300-e635-47c1-a8c3-5ddef30b8824
   Components:
     []
+- !<ScriptComponent/a8a18455-736c-4c73-b767-6a85c92ab03d>
+  PrefabRemaps:
+    []
+  Name: BreathingRoomCrowdController
+  Enabled: true
+  ScriptAsset: !<reference> 85561e57-2372-4ed7-a5dd-1fe44afcb47c
+  ScriptInputsDefault:
+    rimColor: true
+    headColor: true
+    fillAlpha: true
+    fillInMs: true
+    riseCm: true
+    swayAmpCm: true
+  ScriptTypesDefault:
+    {}
+  ScriptInputs:
+    "":
+      figureMaterial: !<reference.Material> 4256623c-35cd-4ed8-8f71-31d41bfb3c4d
+      rimColor: !<Vec3> {x: 0.749000, y: 0.937000, z: 1.000000}
+      headColor: !<Vec3> {x: 0.902000, y: 0.973000, z: 1.000000}
+      fillAlpha: 0.150000
+      fillInMs: !<float> 900.000000
+      riseCm: !<float> 10.000000
+      swayAmpCm: !<float> 1.000000
+  ScriptTypes:
+    "":
+      {}
 - !<SceneObject/a98a7d22-28b9-4357-97cd-1486e721ac5d>
   PrefabRemaps:
     []
@@ -1803,6 +1957,21 @@
   ScriptTypes:
     "":
       {}
+- !<SceneObject/b0ea5142-b3b0-4cfe-a178-82ac824aad55>
+  PrefabRemaps:
+    []
+  Name: BreathingRoomAudio
+  Enabled: true
+  Layers: 1
+  LocalTransform: !<TransformEntity>
+    Position: {x: 0.000000, y: 0.000000, z: 0.000000}
+    Rotation: {x: 0.000000, y: 0.000000, z: 0.000000}
+    Scale: {x: 1.000000, y: 1.000000, z: 1.000000}
+    HasSegmentScaleCompensation: false
+  Children:
+    []
+  Components:
+    - !<own> 710d20fd-34ea-4217-b030-2149fd1a44fc
 - !<SceneObject/b22d97e6-4c06-4135-af29-d26adb2b9d86>
   PrefabRemaps:
     []
@@ -2341,6 +2510,21 @@
     InvertRotation: false
   SurfaceOptions: !<SurfaceOptions>
     EnhanceWithNativeAR: false
+- !<SceneObject/e5d8517c-37ce-46a4-9565-001a21eab092>
+  PrefabRemaps:
+    []
+  Name: FloorGuides
+  Enabled: true
+  Layers: 1
+  LocalTransform: !<TransformEntity>
+    Position: {x: 0.000000, y: 0.000000, z: 0.000000}
+    Rotation: {x: 0.000000, y: 0.000000, z: 0.000000}
+    Scale: {x: 1.000000, y: 1.000000, z: 1.000000}
+    HasSegmentScaleCompensation: false
+  Children:
+    []
+  Components:
+    - !<own> 1a05a876-f01f-41c0-8f98-c2a14a672e4d
 - !<SceneObject/e76a5053-8f30-4cda-9cd1-def2036e3255>
   PrefabRemaps:
     []
@@ -2526,14 +2710,13 @@
   Enabled: true
   ScriptAsset: !<reference> bd744179-d63c-4510-94f5-f3800111a9ac
   ScriptInputsDefault:
-    aheadCm: true
-    belowEyeCm: true
+    {}
   ScriptTypesDefault:
     {}
   ScriptInputs:
     "":
-      aheadCm: !<float> 0.000000
-      belowEyeCm: !<float> 0.000000
+      aheadCm: !<float> 80.000000
+      belowEyeCm: !<float> 25.000000
   ScriptTypes:
     "":
       {}

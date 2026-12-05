@@ -1,0 +1,82 @@
+- !<Material/4256623c-35cd-4ed8-8f71-31d41bfb3c4d>
+  PackagePath: ""
+  PassesInfo:
+    - !<own> fd80ecd1-ecf4-4411-bd90-178a5def2007
+- !<PassInfo/fd80ecd1-ecf4-4411-bd90-178a5def2007>
+  CachedProperties:
+    - Port_Depth_N008:
+        typeIdx: 1
+        value: 1.000000
+    - Port_FinalColor1_N008:
+        typeIdx: 5
+        value: {x: 1.000000, y: 1.000000, z: 1.000000, w: 1.000000}
+    - Port_FinalColor2_N008:
+        typeIdx: 5
+        value: {x: 1.000000, y: 1.000000, z: 1.000000, w: 1.000000}
+    - Port_FinalColor3_N008:
+        typeIdx: 5
+        value: {x: 1.000000, y: 1.000000, z: 1.000000, w: 1.000000}
+    - Port_GSplatPointSize_N008:
+        typeIdx: 1
+        value: 0.000000
+    - Port_GSplatRotation_N008:
+        typeIdx: 5
+        value: {x: 0.000000, y: 0.000000, z: 0.000000, w: 1.000000}
+    - Port_GSplatScale_N008:
+        typeIdx: 4
+        value: {x: 0.000000, y: 0.000000, z: 0.000000}
+    - Port_PrevWorldPosition_N008:
+        typeIdx: 4
+        value: {x: 0.000000, y: 0.000000, z: 0.000000}
+    - Port_RayDirection_N008:
+        typeIdx: 4
+        value: {x: 0.000000, y: 1.000000, z: 0.000000}
+    - Port_RayOrigin_N008:
+        typeIdx: 4
+        value: {x: 0.000000, y: 0.000000, z: 0.000000}
+    - Port_WorldNormal_N008:
+        typeIdx: 4
+        value: {x: 0.000000, y: 1.000000, z: 0.000000}
+    - Port_WorldPosition_N008:
+        typeIdx: 4
+        value: {x: 0.000000, y: 0.000000, z: 0.000000}
+    - Port_WorldTangent_N008:
+        typeIdx: 4
+        value: {x: 0.000000, y: 0.000000, z: 1.000000}
+  DepthWrite: false
+  DepthTest: true
+  DepthFunction: LessEqual
+  ShadingRate: Rate1x1
+  TwoSided: false
+  ColorMask: {x: true, y: true, z: true, w: true}
+  CullMode: Back
+  PolygonOffset: {x: 0.000000, y: 0.000000}
+  FrustumCulling: Auto
+  FrustumCullPad: 0.000000
+  InstanceCount: 1
+  Defines:
+    []
+  BlendMode: Normal
+  Properties:
+    PreviewEnabled:
+      typeIdx: 0
+      value: 0
+    brightness:
+      typeIdx: 1
+      value: 1.000000
+    fillAlpha:
+      typeIdx: 1
+      value: 0.150000
+    headColor:
+      typeIdx: 4
+      value: {x: 0.902000, y: 0.973000, z: 1.000000}
+    headStartY:
+      typeIdx: 1
+      value: 147.000000
+    opacity:
+      typeIdx: 1
+      value: 1.000000
+    rimColor:
+      typeIdx: 4
+      value: {x: 0.749000, y: 0.937000, z: 1.000000}
+  Pass: !<reference> db27fc14-37bf-4e3c-8bf7-da5e22d8c5d9
