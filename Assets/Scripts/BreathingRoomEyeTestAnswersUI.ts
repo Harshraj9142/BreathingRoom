@@ -5,19 +5,23 @@
 // caller (BreathingRoomMain) owns rounds, correctness, feedback and timing.
 //
 // Tree (built in onAwake under the scene-authored root "EyeTestAnswers"):
-//   EyeTestAnswersPanel            host: Canvas + faint backing + content layer (toggle this one)
+//   EyeTestAnswersPanel            host: Canvas + glass backing + content layer (toggle this one)
 //     EyeTestAnswersPanelBacking
 //     EyeTestAnswersPanelContent   +Z, Column (padding 0.8 / 0.6)
 //       AnswerRow                  Row 36.4 x 8.8, centred, gap 1.5
-//         SafeCell                 Column 11 x 8.8: SafeButton (11 x 6.6) + SafeRangeText (11 x 1.7)
-//         RisingCell               Column 11 x 8.8: RisingButton + RisingRangeText
-//         DangerCell               Column 11 x 8.8: DangerButton + DangerRangeText
-//         NextButton               16 x 6.6, Primary, hidden except after showNext()
+//         SafeCell                 Column 11 x 8.8: SafeButton (11 x 6.0) + SafeToneBar (tone colour)
+//                                  + SafeRangeText (11 x 1.6, tone colour)
+//         RisingCell               Column 11 x 8.8: RisingButton + RisingToneBar + RisingRangeText
+//         DangerCell               Column 11 x 8.8: DangerButton + DangerToneBar + DangerRangeText
+//         NextButton               18 x 6.6, Prism capsule, hidden except after showNext()
+// The tone colours (Safe / Rising / Danger) are the crowd's level colours; Main pushes them with
+// setToneColors, so the answer you pick wears the same colour the crowd had at that density.
 
 import Event, {PublicApi} from "InteractionKit.lspkg/Utils/Event"
 import {
   addButtonCell,
   addFlexBox,
+  addRectCell,
   addTextCell,
   buildPanelShell,
   Button,
@@ -32,10 +36,10 @@ import {
   popIn,
   positiveOr,
   setItemShown,
-  TEXT_SECONDARY,
-  TYPE
+  setTextColor,
+  withAlpha
 } from "./UIKitHelpers"
-import type {PanelShell} from "./UIKitHelpers"
+import type {PanelShell, RectCell, TextCell} from "./UIKitHelpers"
 
 /** One of the three density bands the user can pick. */
 export type EyeTestAnswer = "Safe" | "Rising" | "Danger"
@@ -56,41 +60,59 @@ const ROW_GAP = 1.5
 const CELL_W = 11
 const CELL_H = INNER_H // 8.8
 const CELL_GAP = 0.3
-// Cell: 6.6 + 0.3 + 1.7 = 8.6 <= 8.8.
-const ANSWER_BUTTON_H = 6.6
-const RANGE_TEXT_H = 1.7
-const ANSWER_LABEL_EM_CM = 2.2
+// Cell: 6.0 + 0.3 + 0.4 + 0.3 + 1.6 = 8.6 <= 8.8.
+const ANSWER_BUTTON_H = 6.0
+const TONE_BAR_W = 7
+const TONE_BAR_H = 0.4
+const RANGE_TEXT_H = 1.6
+const RANGE_EM_CM = 1.35
+const ANSWER_LABEL_EM_CM = 2.0
 const ANSWER_ICON_CM = 1.8
 
-const NEXT_BUTTON_W = 16
+const NEXT_BUTTON_W = 18
 const NEXT_BUTTON_H = 6.6
-const NEXT_LABEL_EM_CM = 2.4
+const NEXT_LABEL_EM_CM = 2.2
 const NEXT_ICON_CM = 2.4
 const NEXT_ORDER = 3
+
+/** Tone colours until Main pushes its own (the level palette: mint, amber, rose). */
+const DEFAULT_TONES: vec4[] = [new vec4(0.424, 1.0, 0.769, 1), new vec4(1.0, 0.784, 0.341, 1), new vec4(1.0, 0.302, 0.427, 1)]
+/** A dimmed (not picked) answer's tone bar and range. */
+const DIM_ALPHA = 0.3
 
 interface AnswerSpec {
   answer: EyeTestAnswer
   cellName: string
   buttonName: string
+  barName: string
   rangeName: string
   rangeText: string
 }
 
 const ANSWER_SPECS: AnswerSpec[] = [
-  {answer: "Safe", cellName: "SafeCell", buttonName: "SafeButton", rangeName: "SafeRangeText", rangeText: "up to 2"},
+  {
+    answer: "Safe",
+    cellName: "SafeCell",
+    buttonName: "SafeButton",
+    barName: "SafeToneBar",
+    rangeName: "SafeRangeText",
+    rangeText: "up to 2 / m²"
+  },
   {
     answer: "Rising",
     cellName: "RisingCell",
     buttonName: "RisingButton",
+    barName: "RisingToneBar",
     rangeName: "RisingRangeText",
-    rangeText: "3 to 4"
+    rangeText: "3 to 4 / m²"
   },
   {
     answer: "Danger",
     cellName: "DangerCell",
     buttonName: "DangerButton",
+    barName: "DangerToneBar",
     rangeName: "DangerRangeText",
-    rangeText: "5 or more"
+    rangeText: "5+ / m²"
   }
 ]
 
@@ -98,6 +120,8 @@ interface AnswerCell {
   answer: EyeTestAnswer
   cellItem: FlexItem
   button: Button
+  bar: RectCell
+  range: TextCell
 }
 
 /** What the strip shows: the three answer cells, or the single Next button. */
@@ -134,6 +158,7 @@ export class BreathingRoomEyeTestAnswersUI extends BaseScriptComponent {
   private locked = false
   private picked: EyeTestAnswer | null = null
   private nextArmed = false
+  private tones: vec4[] = DEFAULT_TONES.map((c) => new vec4(c.x, c.y, c.z, c.w))
 
   onAwake(): void {
     this.build()
@@ -152,6 +177,12 @@ export class BreathingRoomEyeTestAnswersUI extends BaseScriptComponent {
       positiveOr(this.aheadCm, DEFAULT_AHEAD_CM),
       positiveOr(this.belowEyeCm, DEFAULT_BELOW_EYE_CM)
     )
+  }
+
+  /** The Safe / Rising / Danger tone colours (the crowd's level colours). */
+  setToneColors(safe: vec4, rising: vec4, danger: vec4): void {
+    this.tones = [safe, rising, danger].map((c, i) => (c ? new vec4(c.x, c.y, c.z, c.w) : DEFAULT_TONES[i]))
+    if (this.built) this.applyAnswerButtons()
   }
 
   /** Show or hide the whole panel (backing and content). */
@@ -226,18 +257,19 @@ export class BreathingRoomEyeTestAnswersUI extends BaseScriptComponent {
         order: 0,
         onPress: () => this.onAnswerPressed(answer)
       })
-      addTextCell(cell.so, spec.rangeName, {
+      const bar = addRectCell(cell.so, spec.barName, TONE_BAR_W, TONE_BAR_H, this.tones[i], {order: 1})
+      const range = addTextCell(cell.so, spec.rangeName, {
         text: spec.rangeText,
-        emCm: TYPE.sourceEmCm,
-        color: TEXT_SECONDARY,
+        emCm: RANGE_EM_CM,
+        color: this.tones[i],
         widthCm: CELL_W,
         heightCm: RANGE_TEXT_H,
         hAlign: "center",
         vAlign: "center",
         overflow: "shrink",
-        order: 1
+        order: 2
       })
-      this.cells.push({answer: answer, cellItem: cell.item, button: buttonCell.button})
+      this.cells.push({answer: answer, cellItem: cell.item, button: buttonCell.button, bar: bar, range: range})
     }
 
     const next = addButtonCell(row.so, "NextButton", {
@@ -245,7 +277,8 @@ export class BreathingRoomEyeTestAnswersUI extends BaseScriptComponent {
       icon: icons.Next,
       widthCm: NEXT_BUTTON_W,
       heightCm: NEXT_BUTTON_H,
-      style: "Primary",
+      style: "Prism",
+      shape: "Capsule",
       iconLayout: IconLayout.Left,
       iconCm: NEXT_ICON_CM,
       labelEmCm: NEXT_LABEL_EM_CM,
@@ -324,7 +357,12 @@ export class BreathingRoomEyeTestAnswersUI extends BaseScriptComponent {
    * button is active, so the theme repaints it; inactive is set last when dimming.
    */
   private applyAnswerButtons(): void {
-    for (const cell of this.cells) {
+    for (let i = 0; i < this.cells.length; i++) {
+      const cell = this.cells[i]
+      const tone = this.tones[i] ?? DEFAULT_TONES[i]
+      const dim = this.locked && this.picked !== null && cell.answer !== this.picked
+      cell.bar.rect.backgroundColor = withAlpha(tone, dim ? DIM_ALPHA : 1)
+      setTextColor(cell.range.text, withAlpha(tone, dim ? DIM_ALPHA : 1))
       const b = cell.button
       if (!this.locked || this.picked === null) {
         b.inactive = false

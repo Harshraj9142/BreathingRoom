@@ -16,6 +16,10 @@ import {
   SUMMARY_RULE,
   SUMMARY_SOURCE,
   numberText,
+  densityDigit,
+  statusText,
+  DENSITY_UNIT,
+  INTRO_TAGLINE,
   roundText,
   verdictHeadline,
   verdictDetail,
@@ -207,6 +211,15 @@ test("round count is rounded and clamped to 3..6", () => {
   s.startEyeTest(9);
   assert.equal(s.rounds.length, 6);
   assert.deepEqual(s.rounds, quizRounds(9, 6));
+});
+
+test("the v2 level card's digit, unit, status and tagline", () => {
+  assert.equal(densityDigit(6), "6");
+  assert.equal(DENSITY_UNIT, "people per m²");
+  // The status pill uses the eye-test band names, so the card teaches the answers' words.
+  for (const l of LEVELS) assert.equal(statusText(l.density), correctAnswer(l.density).toUpperCase());
+  assert.deepEqual(LEVELS.map((l) => statusText(l.density)), ["SAFE", "SAFE", "RISING", "DANGER"]);
+  assert.ok(!/[0-9]/.test(INTRO_TAGLINE), "the tagline carries no number (every number needs a source)");
 });
 
 test("on-screen text helpers are exact", () => {

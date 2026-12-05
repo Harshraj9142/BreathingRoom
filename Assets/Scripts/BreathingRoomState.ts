@@ -27,12 +27,26 @@ export const INTRO_TITLE = "Breathing Room";
 export const INTRO_LINE = `Feel a crowd build from ${LEVELS[0].density} to ${LEVELS[LEVELS.length - 1].density} people per m², then test your eye.`;
 export const INTRO_STAY = "Stay put: the crowd comes to you.";
 export const INTRO_SOURCE = "Source: G. Keith Still";
+// Intro tagline under the title: what you learn. No number on this line.
+export const INTRO_TAGLINE = "Learn to judge crowd density by eye.";
+// The level card shows the density as a big digit with this unit beside it.
+export const DENSITY_UNIT = "people per m²";
 
 // 5 per m² upper limit (docs/project-plan.md section 9).
 const DANGER_SOURCE = "Source: G. Keith Still";
 
 export function numberText(d: number): string {
   return `${d} / m²`;
+}
+
+/** The level card's big density digit: densityDigit(6) === "6" (DENSITY_UNIT goes beside it). */
+export function densityDigit(d: number): string {
+  return `${d}`;
+}
+
+/** The level card's status pill: the eye-test band of a density, in capitals ("SAFE", "RISING", "DANGER"). */
+export function statusText(d: number): string {
+  return correctAnswer(d).toUpperCase();
 }
 
 /** Floor space each person has at a density, m²: 1 / d to two decimals (6 -> 0.17). */

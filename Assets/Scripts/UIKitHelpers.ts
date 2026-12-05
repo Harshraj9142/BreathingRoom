@@ -35,7 +35,15 @@
 //     (LEAF reads Component.Text by SceneObject name). Its size comes from
 //     StudioLib.d.ts: in world space the em square in cm is size / 43.886.
 //   * Button labels and icons are ElementContent in companion mode; the theme
-//     owns their colours per style and state.
+//     owns their colours per style and state. Labels get the body font once built.
+//   * Type: two fonts from ../Fonts (font-selector): Cal Sans for display text (numbers,
+//     titles, verdicts) and Sora for everything else. Cal Sans has no "²", so any text
+//     with "m²" stays in Sora. Both load lazily on the first text cell (never at module
+//     load); a miss falls back to the system font.
+//   * Panels are "glass": a faint diagonal white gradient (never a dark plate) and a
+//     gradient edge that glows in the current accent (setGlassAccent).
+//   * Icons outside buttons are Image cells on UIKit's own Image material, tinted by
+//     baseColor (the icon PNGs are white).
 
 import animate, {CancelFunction} from "InteractionKit.lspkg/Utils/animate"
 import {Button} from "UIKit.lspkg/Scripts/Components/Button/Button"
@@ -46,17 +54,19 @@ import {FlexLayout} from "UIKit.lspkg/Scripts/Components/Layout2D/Flex/FlexLayou
 import {FlexAlign, FlexAlignSelf, FlexDirection, FlexJustify} from "UIKit.lspkg/Scripts/Components/Layout2D/Flex/FlexTypes"
 import {CanvasController} from "UIKit.lspkg/Scripts/Utility/CanvasController"
 import {createChildSceneObjectWithParentLayer} from "UIKit.lspkg/Scripts/Utility/SceneUtilities"
+import {IMAGE_MATERIAL_ASSET} from "UIKit.lspkg/Scripts/Utility/Assets"
 import {RoundedRectangle, RoundedRectBlendMode} from "UIKit.lspkg/Scripts/Visuals/RoundedRectangle/RoundedRectangle"
+import type {GradientParameters} from "UIKit.lspkg/Scripts/Visuals/RoundedRectangle/RoundedRectangle"
 
 // ─── Theme ──────────────────────────────────────────────────────────────────
 
 /** The one theme name passed to setVariant. UIKit 4.0 ships only System 3.0. */
 export const UI_THEME = "System3"
 
-/** System 3.0 button styles used here. */
-export type ButtonStyle = "Primary" | "Secondary" | "Ghost"
+/** System 3.0 button styles used here. Prism is the iridescent bevelled main action. */
+export type ButtonStyle = "Prism" | "PrismGhost" | "Primary" | "Secondary" | "Ghost"
 /** System 3.0 button shapes used here. */
-export type ButtonShape = "Rectangle" | "Capsule"
+export type ButtonShape = "Rectangle" | "Capsule" | "Round"
 
 // ─── Palette (docs/project-plan.md section 4) ────────────────────────────────────
 
@@ -78,7 +88,15 @@ export const PLATE_FILL = new vec4(1, 1, 1, 0.06)
 /** ui-plate edge: the brightest the plate ever gets (10 %). */
 export const PLATE_EDGE = new vec4(1, 1, 1, 0.1)
 export const PLATE_EDGE_CM = 0.15
-export const PLATE_CORNER_CM = 1.6
+export const PLATE_CORNER_CM = 2.4
+/** Glass panel: diagonal white gradient, brightest top-left. All faint (additive display). */
+const GLASS_TOP = new vec4(1, 1, 1, 0.13)
+const GLASS_MID = new vec4(1, 1, 1, 0.05)
+const GLASS_LOW = new vec4(1, 1, 1, 0.08)
+/** Glass edge: accent at the top-left corner, fading to a plain faint edge. */
+export const GLASS_EDGE_CM = 0.22
+const GLASS_EDGE_ACCENT_ALPHA = 0.9
+const GLASS_EDGE_FAR = new vec4(1, 1, 1, 0.12)
 
 export function withAlpha(c: vec4, alpha: number): vec4 {
   return new vec4(c.x, c.y, c.z, alpha)
@@ -96,6 +114,39 @@ export const TEXT_SIZE_PER_EM_CM = 43.886
 export const CAP_HEIGHT_PER_EM = 0.7
 /** Line box per em used to size single-line cells (em * LINE_HEIGHT). */
 export const LINE_HEIGHT = 1.2
+
+/** "display" = Cal Sans (numbers, titles, verdicts; no "²"), "body" = Sora. */
+export type FontRole = "display" | "body"
+
+let fontsLoaded = false
+let displayFont: Font | null = null
+let bodyFont: Font | null = null
+
+function loadFont(load: () => Font): Font | null {
+  try {
+    const f = load()
+    return f ? f : null
+  } catch (e) {
+    return null
+  }
+}
+
+/** The project font for a role, loaded on first use (from a lifecycle call, never at module load). */
+export function uiFont(role: FontRole): Font | null {
+  if (!fontsLoaded) {
+    fontsLoaded = true
+    displayFont = loadFont(() => requireAsset("../Fonts/Cal Sans.ttf") as Font)
+    bodyFont = loadFont(() => requireAsset("../Fonts/Sora.ttf") as Font)
+    if (!displayFont || !bodyFont) print("UIKitHelpers: a UI font did not load; that text uses the system font")
+  }
+  return role === "display" ? displayFont : bodyFont
+}
+
+/** Put a role's font on a Text (no-op when the font is missing). */
+export function applyFont(t: Text, role: FontRole): void {
+  const f = uiFont(role)
+  if (f) t.font = f
+}
 
 /** Text.size (and ElementContent.textSize) for an em-square height in cm. */
 export function textSizeForEm(emCm: number): number {
@@ -120,6 +171,8 @@ export const TYPE = {
   labelMinEmCm: 2.0,
   /** Source line: about 1.4 cm, always visible. */
   sourceEmCm: 1.4,
+  /** Small caps-style labels (status pill, scale, units). */
+  captionEmCm: 1.7,
   /** Bold weight for numbers and headlines. */
   boldWeight: 700
 }
@@ -199,6 +252,8 @@ export interface PanelShell {
 }
 
 export interface PanelOpts {
+  /** Edge glow colour (null: a plain faint edge). Change it later with setGlassAccent. */
+  accent?: vec4 | null
   padX?: number
   padY?: number
   gap?: number
@@ -230,11 +285,7 @@ export function buildPanelShell(
   // UIKit 4.0 RoundedRectangle defaults to RoundedRectBlendMode.Disabled (opaque), which
   // ignores PLATE_FILL's 6 % alpha and paints a solid white plate. Normal = alpha blend.
   backing.blendMode = RoundedRectBlendMode.Normal
-  backing.gradient = false
-  backing.backgroundColor = PLATE_FILL
-  backing.border = true
-  backing.borderSize = PLATE_EDGE_CM
-  backing.borderColor = PLATE_EDGE
+  styleGlass(backing, opts?.accent ?? null)
   // The stock material writes depth; a faint plate must never hide the crowd behind it.
   // (onInitialized is a ReplayEvent; UIKit carries direct pass writes across variant swaps.)
   backing.onInitialized.add(() => {
@@ -259,6 +310,60 @@ export function buildPanelShell(
   column.alignItems = opts?.align ?? FlexAlign.Stretch
 
   return {host, canvas, backing, content, column}
+}
+
+/**
+ * Glass look on a RoundedRectangle: a faint diagonal white gradient (top-left brightest)
+ * and a gradient edge in `accent` (see setGlassAccent).
+ */
+export function styleGlass(rect: RoundedRectangle, accent: vec4 | null): void {
+  rect.gradient = true
+  rect.setBackgroundGradient({
+    enabled: true,
+    type: "Linear",
+    start: new vec2(-1, 1),
+    end: new vec2(1, -1),
+    stop0: {enabled: true, color: GLASS_TOP, percent: 0},
+    stop1: {enabled: true, color: GLASS_MID, percent: 0.55},
+    stop2: {enabled: true, color: GLASS_LOW, percent: 1}
+  })
+  rect.border = true
+  rect.borderSize = GLASS_EDGE_CM
+  rect.borderType = "Gradient"
+  setGlassAccent(rect, accent, 1)
+}
+
+/**
+ * The glass edge in `accent` at `strength` (0..1+, 1 = resting): the accent is strongest at the
+ * top-left corner and fades to a plain faint edge by the far side. null = plain edge.
+ */
+export function setGlassAccent(rect: RoundedRectangle, accent: vec4 | null, strength: number): void {
+  const k = Math.max(0, strength)
+  const near = accent ? withAlpha(accent, Math.min(1, GLASS_EDGE_ACCENT_ALPHA * k)) : PLATE_EDGE
+  const mid = accent ? withAlpha(accent, Math.min(1, 0.32 * k)) : GLASS_EDGE_FAR
+  const params: GradientParameters = {
+    enabled: true,
+    type: "Linear",
+    start: new vec2(-1, 1),
+    end: new vec2(1, -1),
+    stop0: {enabled: true, color: near, percent: 0},
+    stop1: {enabled: true, color: mid, percent: 0.4},
+    stop2: {enabled: true, color: GLASS_EDGE_FAR, percent: 1}
+  }
+  rect.setBorderGradient(params)
+}
+
+/** A horizontal gradient on a flat rect: `color` at the left fading to transparent at the right. */
+export function setFadeRight(rect: RoundedRectangle, color: vec4, endAlpha: number = 0): void {
+  rect.gradient = true
+  rect.setBackgroundGradient({
+    enabled: true,
+    type: "Linear",
+    start: new vec2(-1, 0),
+    end: new vec2(1, 0),
+    stop0: {enabled: true, color: color, percent: 0},
+    stop1: {enabled: true, color: withAlpha(color, endAlpha), percent: 1}
+  })
 }
 
 // ─── Flex containers ────────────────────────────────────────────────────────
@@ -328,6 +433,8 @@ export interface TextCellOpts extends ItemOpts {
   vAlign?: VAlign
   overflow?: TextOverflow
   weight?: number
+  /** Font role (default "body"). */
+  font?: FontRole
 }
 
 export interface TextCell {
@@ -346,6 +453,7 @@ export function addTextCell(parent: SceneObject, name: string, opts: TextCellOpt
   const t = so.createComponent("Component.Text") as Text
   t.text = opts.text ?? ""
   t.size = textSizeForEm(opts.emCm)
+  applyFont(t, opts.font ?? "body")
   if (opts.weight !== undefined) t.weight = opts.weight
   t.depthTest = true
   const h = opts.hAlign ?? "left"
@@ -408,6 +516,71 @@ export function addRectCell(
     registerItem(parent, item)
   }
   return {so, rect, item}
+}
+
+// ─── Icons ──────────────────────────────────────────────────────────────────
+
+export interface IconCell {
+  so: SceneObject
+  image: Image
+  item: FlexItem | null
+  /** false: the texture did not load, so the icon never shows (see setIconShown). */
+  hasTexture: boolean
+}
+
+/**
+ * A square icon (Image on UIKit's Image material, tinted by `color`; the PNGs are white).
+ * In a layout, ImageHandler writes the allocation into localScale; out of one, it keeps sizeCm.
+ * A null texture leaves the cell disabled (callers keep the text next to it).
+ */
+export function addIconCell(
+  parent: SceneObject,
+  name: string,
+  texture: Texture | null,
+  sizeCm: number,
+  color: vec4,
+  opts?: ItemOpts
+): IconCell {
+  const so = makeChild(parent, name)
+  const image = so.createComponent("Component.Image") as Image
+  image.mainMaterial = IMAGE_MATERIAL_ASSET.clone()
+  if (texture) image.mainPass.baseTex = texture
+  image.mainPass.baseColor = color
+  image.stretchMode = StretchMode.Stretch
+  so.getTransform().setLocalScale(new vec3(sizeCm, sizeCm, 1))
+  if (!texture) so.enabled = false
+  let item: FlexItem | null = null
+  if (opts?.inLayout !== false) {
+    item = makeItem(so, sizeCm, sizeCm, opts)
+    if (texture) registerItem(parent, item)
+  }
+  return {so, image, item, hasTexture: texture !== null}
+}
+
+/** Show or hide a laid-out icon; an icon without a texture stays hidden. */
+export function setIconShown(icon: IconCell, shown: boolean): void {
+  if (icon.item) setItemShown(icon.item, shown && icon.hasTexture)
+  else icon.so.enabled = shown && icon.hasTexture
+}
+
+/** Tint an icon (fresh vec4). */
+export function setIconColor(icon: IconCell, c: vec4): void {
+  icon.image.mainPass.baseColor = new vec4(c.x, c.y, c.z, c.w)
+}
+
+/**
+ * Load an icon texture by exact icon-selector name from a lifecycle call; null on a miss.
+ * `load` must hold the literal requireAsset path (requireAsset resolves from the caller's file).
+ */
+export function loadIcon(owner: string, name: string, load: () => Texture): Texture | null {
+  let tex: Texture | null = null
+  try {
+    tex = load()
+  } catch (e) {
+    tex = null
+  }
+  if (!tex) print(owner + ": icon '" + name + "' did not load; the item shows without it")
+  return tex ? tex : null
 }
 
 // ─── Buttons ────────────────────────────────────────────────────────────────
@@ -534,6 +707,11 @@ export function addButtonCell(parent: SceneObject, name: string, opts: ButtonCel
     textSize: textSizeForEm(opts.labelEmCm ?? TYPE.labelEmCm)
   })
   if (opts.icon) content.leadingIconSize = opts.iconCm ?? 2.0
+  // ElementContent builds its Text later (onInitialized is a ReplayEvent): set the font then.
+  content.onInitialized.add(() => {
+    const label = content.textComponent
+    if (label) applyFont(label, "body")
+  })
 
   let item: FlexItem | null = null
   if (opts.inLayout !== false) {

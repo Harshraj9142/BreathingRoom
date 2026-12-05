@@ -1,17 +1,19 @@
 // BreathingRoomLevelCardUI.ts - the Breathing Room level card.
 //
 // One card, four states, all pushed by the caller (passive view):
-//   intro    - first start only: title, accent bar, one line, the stay-put line, source and Begin
+//   intro    - first start only: title, tagline, accent bar, the whole 1-2-4-6 gauge, the
+//              crowd line and the stay-put line (each with an icon), source and Begin
 //              (no header row, so no Start again).
-//   feel     - density number in the level accent, accent bar, meaning line (holds,
-//              then fades), source, and the Fewer / More people / Test my eye row.
-//   prompt   - eye-test round + prompt + source (all text in the card's top ~19 cm).
-//   verdict  - round + verdict headline in the pushed accent + detail + source.
-// In the eye-test states the card hides its plate, so only its text shows, in the band between
-// the judged crowd's heads and the answer row (EYE_TEST_BELOW_EYE_CM); feel mode puts the plate
-// back and the card at aheadCm / belowEyeCm.
-// "Start again" sits top-right in every state. The module holds no domain state: it
-// renders the strings and colours it is given and reports button intent as events.
+//   feel     - status pill, density digit + unit, breathing-room line and the "your share of
+//              1 m²" square, the gauge lit up to the level, meaning line (holds, then fades),
+//              source, and the Fewer / More people / Test my eye row.
+//   prompt   - eye-test round pill + prompt + source (all text in the card's top ~15 cm).
+//   verdict  - round pill + right/wrong icon and headline + detail + source.
+// In the eye-test states the card hides its glass plate, so only its text shows, in the band
+// between the judged crowd's heads and the answer row (EYE_TEST_BELOW_EYE_CM); feel mode puts
+// the plate back and the card at aheadCm / belowEyeCm.
+// "Start again" sits top-right in every state but the intro. The module holds no domain state:
+// it renders the strings and colours it is given and reports button intent as events.
 // It does own the meaning-line timing (hold meaningHoldSec, fade over meaningFadeSec).
 //
 // Built entirely with the project-local ./UIKitHelpers (UIKit 4.0 Flex layout, System3
@@ -19,24 +21,33 @@
 // (the scene-authored "LevelCard" root) in onAwake; the panel starts hidden.
 //
 // Split across three files (size limit): this component (public API, pushed state,
-// feel/prompt/verdict renderers), BreathingRoomLevelCardTree.ts (layout + tree build)
-// and BreathingRoomLevelCardAnimator.ts (colour tweens, pulse, meaning hold/fade).
+// renderers), BreathingRoomLevelCardTree.ts (layout + tree build) and
+// BreathingRoomLevelCardAnimator.ts (accent tween, pulse, meaning hold/fade).
 
 import Event, {PublicApi} from "InteractionKit.lspkg/Utils/Event"
-import {placeFacingEye, POP_FROM, POP_SEC, popIn, positiveOr, setItemShown, setTextColor, TEXT_PRIMARY, TEXT_SECONDARY, tween01, TYPE, withAlpha} from "./UIKitHelpers"
+import {
+  applyFont,
+  lerpColor,
+  loadIcon,
+  placeFacingEye,
+  POP_FROM,
+  POP_SEC,
+  popIn,
+  positiveOr,
+  setIconColor,
+  setIconShown,
+  setItemShown,
+  setTextColor,
+  TEXT_PRIMARY,
+  TEXT_SECONDARY,
+  tween01,
+  withAlpha
+} from "./UIKitHelpers"
 import type {CancelFunction} from "./UIKitHelpers"
 import {spaceText} from "./BreathingRoomState"
 import {copyColor, LevelCardAnimator, restingBarColor} from "./BreathingRoomLevelCardAnimator"
 import type {CardIcons, CardTree} from "./BreathingRoomLevelCardTree"
-import {
-  buildLevelCardTree,
-  CARD_H_CM,
-  CARD_W_CM,
-  HEADER_EYE_H,
-  HEADER_FEEL_H,
-  SCALE_STEPS,
-  setHeaderHeight
-} from "./BreathingRoomLevelCardTree"
+import {buildLevelCardTree, CARD_H_CM, CARD_W_CM, SCALE_STEPS, shareSide} from "./BreathingRoomLevelCardTree"
 
 // ─── Defaults for numeric @inputs (a serialized-unset input arrives as 0) ─────
 
@@ -45,20 +56,25 @@ const DEFAULT_BELOW_EYE_CM = 20
 const DEFAULT_MEANING_HOLD_SEC = 6
 const DEFAULT_COLOR_TRANSITION_MS = 400
 const DEFAULT_MEANING_FADE_SEC = 0.8
-/** Density scale: the other levels rest dim and regular; the current one is bold in the accent. */
-const SCALE_DIM_ALPHA = 0.6
-const SCALE_REST_WEIGHT = 400
-/** The breathing-room number runs from the old level's value to the new one over this long. */
+/** The breathing-room number (and the share square) runs from the old level's value to the new one. */
 const SPACE_TWEEN_SEC = 0.7
 const DEFAULT_PULSE_SEC = 1.2
+/** Gauge: segments fade to their new colours over this long. */
+const GAUGE_TWEEN_SEC = 0.45
+/** Gauge looks: unlit track, lit-but-passed segment, the whole scale on the intro. */
+const SEG_TRACK = new vec4(1, 1, 1, 0.14)
+const SEG_PASSED_ALPHA = 0.45
+const SEG_INTRO_ALPHA = 0.8
+const SEG_LABEL_DIM_ALPHA = 0.55
 
 /**
  * Eye test: card centre this far below the eye, at aheadCm. With no plate only the text shows,
- * and it fills the card's top ~19 cm: at 100 cm that is about -3.4° to -14.0°. So it sits
+ * and it fills the card's top ~18 cm: at 100 cm that is about -3.4° to -13.5°. So it sits
  * between the judged crowd's heads (3-6 m ahead, -3° and up) and the answer row (80 cm ahead,
  * -14.7° and down), and covers bodies only, never a head that has to be counted.
+ * (Top edge = -23.75 + 35.5 / 2 = -6 cm, as in v1.)
  */
-const EYE_TEST_BELOW_EYE_CM = 22
+const EYE_TEST_BELOW_EYE_CM = 23.75
 
 /** Margin around the card for the crowd veil, cm. */
 const VEIL_MARGIN_CM = 3
@@ -120,14 +136,18 @@ export class BreathingRoomLevelCardUI extends BaseScriptComponent {
 
   private ui: CardTree | null = null
   private anim: LevelCardAnimator | null = null
+  private icons: CardIcons | null = null
   private visible = false
   private mode: CardMode = "none"
 
   private pushedTitle = ""
+  private pushedTagline = ""
   private pushedNumber = ""
+  private pushedUnit = ""
+  private pushedStatus = ""
   private pushedMeaning = ""
   private pushedSource = ""
-  /** Last feel-mode accent (number, bar, pulse edge). */
+  /** Last feel-mode / intro accent. */
   private lastAccent: vec4 = copyColor(TEXT_PRIMARY, TEXT_PRIMARY)
 
   private pushedRound = ""
@@ -135,10 +155,15 @@ export class BreathingRoomLevelCardUI extends BaseScriptComponent {
   private pushedHeadline = ""
   private pushedDetail = ""
   private verdictAccent: vec4 = copyColor(TEXT_PRIMARY, TEXT_PRIMARY)
+  private verdictCorrect = true
+  private verdictIconColor: vec4 = copyColor(TEXT_PRIMARY, TEXT_PRIMARY)
 
-  /** Density scale: one label per feel level, and which one is current (-1: none). */
+  /** Gauge: one label and colour per feel level, and which one is current (-1: the whole scale). */
   private scaleLabels: string[] = []
+  private scaleColors: vec4[] = []
   private scaleActive = -1
+  private segShown: vec4[] = []
+  private gaugeCancel: CancelFunction | null = null
   /** Breathing room per person at the current level (m², 0: none) and the value shown now. */
   private spaceTarget = 0
   private spaceShown = 0
@@ -158,12 +183,11 @@ export class BreathingRoomLevelCardUI extends BaseScriptComponent {
 
   onAwake(): void {
     const icons = this.loadIcons()
-    const barColor = restingBarColor(TEXT_PRIMARY)
-
+    this.icons = icons
     const ui = buildLevelCardTree(
       this.sceneObject,
       icons,
-      {number: this.lastAccent, bar: barColor, verdict: this.verdictAccent},
+      {number: this.lastAccent, bar: restingBarColor(this.lastAccent), verdict: this.verdictAccent},
       {
         onStartAgain: () => this.onStartAgainEvent.invoke(),
         onFewer: () => this.onFewerEvent.invoke(),
@@ -172,13 +196,9 @@ export class BreathingRoomLevelCardUI extends BaseScriptComponent {
         onBegin: () => this.onBeginEvent.invoke()
       }
     )
-    this.anim = new LevelCardAnimator(
-      ui,
-      this.createEvent("DelayedCallbackEvent"),
-      () => this.mode === "feel",
-      barColor
-    )
+    this.anim = new LevelCardAnimator(ui, this.createEvent("DelayedCallbackEvent"), () => this.mode === "feel", this.lastAccent)
     this.ui = ui
+    for (let i = 0; i < SCALE_STEPS; i++) this.segShown.push(copyColor(SEG_TRACK, SEG_TRACK))
     // Starts hidden; applyState renders whatever was pushed before the build and
     // then applies the requested visibility.
     ui.shell.host.enabled = false
@@ -210,9 +230,13 @@ export class BreathingRoomLevelCardUI extends BaseScriptComponent {
     this.applyVisible()
   }
 
-  /** Intro (first start): title over the accent bar, one line, the stay-put line, source, Begin. */
-  public showIntro(title: string, line: string, stay: string, source: string, accent: vec4): void {
+  /**
+   * Intro (first start): title, tagline, accent bar, the whole gauge (if setDensityScale was
+   * called with activeIndex -1), the crowd line, the stay-put line, source, Begin.
+   */
+  public showIntro(title: string, line: string, stay: string, source: string, accent: vec4, tagline: string = ""): void {
     this.pushedTitle = title ?? ""
+    this.pushedTagline = tagline ?? ""
     this.pushedMeaning = line ?? ""
     this.pushedDetail = stay ?? ""
     this.pushedSource = source ?? ""
@@ -225,9 +249,14 @@ export class BreathingRoomLevelCardUI extends BaseScriptComponent {
     this.pop()
   }
 
-  /** Feel mode: density number, meaning line, source and the feel buttons. */
-  public showLevel(numberText: string, meaning: string, source: string, accent: vec4): void {
+  /**
+   * Feel mode: density digit (numberText, e.g. "6") with its unit ("people per m²"), status pill
+   * text ("DANGER"), meaning line, source and the feel buttons, all in `accent`.
+   */
+  public showLevel(numberText: string, meaning: string, source: string, accent: vec4, unit: string = "", status: string = ""): void {
     this.pushedNumber = numberText ?? ""
+    this.pushedUnit = unit ?? ""
+    this.pushedStatus = status ?? ""
     this.pushedMeaning = meaning ?? ""
     this.pushedSource = source ?? ""
     this.lastAccent = copyColor(accent, TEXT_PRIMARY)
@@ -239,18 +268,19 @@ export class BreathingRoomLevelCardUI extends BaseScriptComponent {
   }
 
   /**
-   * Feel mode's density scale: one label per level ("1", "2", "4", "6") and the current index,
-   * drawn in the accent, and the breathing room each person has (m²), which runs from the last
-   * value to this one. Stored always; applied while feel mode is shown.
+   * The density gauge: one label per level ("1", "2", "4", "6"), the current index (-1: the
+   * intro's whole scale), each level's tone colour, and the breathing room each person has
+   * (m²), which runs from the last value to this one. Stored always; applied when shown.
    */
-  public setDensityScale(labels: string[], activeIndex: number, spaceM2: number): void {
+  public setDensityScale(labels: string[], activeIndex: number, spaceM2: number, colors: vec4[] = []): void {
     this.scaleLabels = (labels ?? []).slice(0, SCALE_STEPS)
+    this.scaleColors = (colors ?? []).slice(0, SCALE_STEPS).map((c) => copyColor(c, TEXT_PRIMARY))
     this.scaleActive = activeIndex
     const from = this.spaceShown
     this.spaceTarget = spaceM2 > 0 ? spaceM2 : 0
-    if (this.ui && this.mode === "feel") {
-      this.applyScale(true)
-      this.runSpace(from)
+    if (this.ui && (this.mode === "feel" || this.mode === "intro")) {
+      this.applyScale(true, true)
+      if (this.mode === "feel") this.runSpace(from)
     }
   }
 
@@ -274,18 +304,18 @@ export class BreathingRoomLevelCardUI extends BaseScriptComponent {
     const ui = this.ui
     const anim = this.anim
     if (!ui || !anim) return
-    ui.meaning.text.text = this.pushedMeaning
-    ui.source.text.text = this.pushedSource
+    ui.meaning.text.text.text = this.pushedMeaning
+    this.applySource()
     anim.restartMeaningHold(
       positiveOr(this.meaningHoldSec, DEFAULT_MEANING_HOLD_SEC),
       positiveOr(this.meaningFadeSec, DEFAULT_MEANING_FADE_SEC)
     )
   }
 
-  /** One slow pulse of the accent (number scale, bar alpha, backing edge). Feel mode only. */
+  /** One slow pulse of the accent (digit, glass edge, pill, share square). Feel mode only. */
   public pulseAccent(): void {
     if (!this.ui || !this.anim || this.mode !== "feel") return
-    this.anim.pulse(this.lastAccent, positiveOr(this.pulseSec, DEFAULT_PULSE_SEC))
+    this.anim.pulse(positiveOr(this.pulseSec, DEFAULT_PULSE_SEC))
   }
 
   /** Eye-test prompt mode: round, prompt and source. */
@@ -304,12 +334,24 @@ export class BreathingRoomLevelCardUI extends BaseScriptComponent {
     if (!wasPrompt) this.pop() // into the eye test; later rounds keep the card still
   }
 
-  /** Eye-test verdict mode: headline in the accent, detail and source; round unchanged. */
-  public showEyeTestVerdict(headline: string, detail: string, source: string, accent: vec4): void {
+  /**
+   * Eye-test verdict mode: headline in the accent, a right / wrong icon in iconColor, detail and
+   * source; round unchanged.
+   */
+  public showEyeTestVerdict(
+    headline: string,
+    detail: string,
+    source: string,
+    accent: vec4,
+    correct: boolean = true,
+    iconColor: vec4 | null = null
+  ): void {
     this.pushedHeadline = headline ?? ""
     this.pushedDetail = detail ?? ""
     this.pushedSource = source ?? ""
     this.verdictAccent = copyColor(accent, TEXT_PRIMARY)
+    this.verdictCorrect = correct !== false
+    this.verdictIconColor = copyColor(iconColor, this.verdictAccent)
     this.mode = "verdict"
     this.visible = true
     if (!this.ui) return
@@ -320,24 +362,20 @@ export class BreathingRoomLevelCardUI extends BaseScriptComponent {
   // ─── Icons (exact icon-selector paths, loaded in onAwake) ─────────────────
 
   private loadIcons(): CardIcons {
+    const o = "BreathingRoomLevelCardUI"
     return {
-      replay: this.loadIcon("replay", () => requireAsset("../Icons/replay.png") as Texture),
-      personRemove: this.loadIcon("person_remove", () => requireAsset("../Icons/person_remove.png") as Texture),
-      personAdd: this.loadIcon("person_add", () => requireAsset("../Icons/person_add.png") as Texture),
-      visibility: this.loadIcon("visibility", () => requireAsset("../Icons/visibility.png") as Texture),
-      arrowForward: this.loadIcon("arrow_forward", () => requireAsset("../Icons/arrow_forward.png") as Texture)
+      replay: loadIcon(o, "replay", () => requireAsset("../Icons/replay.png") as Texture),
+      personRemove: loadIcon(o, "person_remove", () => requireAsset("../Icons/person_remove.png") as Texture),
+      personAdd: loadIcon(o, "person_add", () => requireAsset("../Icons/person_add.png") as Texture),
+      visibility: loadIcon(o, "visibility", () => requireAsset("../Icons/visibility.png") as Texture),
+      arrowForward: loadIcon(o, "arrow_forward", () => requireAsset("../Icons/arrow_forward.png") as Texture),
+      person: loadIcon(o, "person", () => requireAsset("../Icons/person.png") as Texture),
+      groups: loadIcon(o, "groups", () => requireAsset("../Icons/groups.png") as Texture),
+      frontHand: loadIcon(o, "front_hand", () => requireAsset("../Icons/front_hand.png") as Texture),
+      book: loadIcon(o, "menu_book", () => requireAsset("../Icons/menu_book.png") as Texture),
+      right: loadIcon(o, "check_circle", () => requireAsset("../Icons/check_circle.png") as Texture),
+      wrong: loadIcon(o, "cancel", () => requireAsset("../Icons/cancel.png") as Texture)
     }
-  }
-
-  private loadIcon(name: string, load: () => Texture): Texture | null {
-    let tex: Texture | null = null
-    try {
-      tex = load()
-    } catch (e) {
-      tex = null
-    }
-    if (!tex) print("BreathingRoomLevelCardUI: icon '" + name + "' did not load; using a text-only label")
-    return tex ? tex : null
   }
 
   // ─── Render ───────────────────────────────────────────────────────────────
@@ -395,6 +433,37 @@ export class BreathingRoomLevelCardUI extends BaseScriptComponent {
     if (this.placedEyeTest !== eyeTest) this.applyPose()
   }
 
+  /** Which of the card's sections are shown (each a laid-out row). */
+  private showSections(s: {
+    header: boolean
+    status?: boolean
+    intro?: boolean
+    hero?: boolean
+    meaning?: boolean
+    prompt?: boolean
+    verdict?: boolean
+    detail?: boolean
+    buttons?: boolean
+  }): void {
+    const ui = this.ui
+    if (!ui) return
+    setItemShown(ui.header.item, s.header)
+    setItemShown(ui.status.rect.item, s.header && s.status === true)
+    setItemShown(ui.round.rect.item, s.header && s.status !== true)
+    setItemShown(ui.startAgain.item, s.header)
+    const intro = s.intro === true
+    setItemShown(ui.introTitle.item, intro)
+    setItemShown(ui.tagline.item, intro && this.pushedTagline !== "")
+    // v2: the coloured gauge under the tagline replaces v1's accent bar (kept, never shown).
+    setItemShown(ui.accentBar.item, false)
+    setItemShown(ui.hero.item, s.hero === true)
+    setItemShown(ui.meaning.row.item, s.meaning === true)
+    setItemShown(ui.prompt.item, s.prompt === true)
+    setItemShown(ui.verdict.row.item, s.verdict === true)
+    setItemShown(ui.detail.row.item, s.detail === true)
+    setItemShown(ui.buttonRow.item, s.buttons === true)
+  }
+
   private renderFeel(animated: boolean, startMeaningHold: boolean): void {
     const ui = this.ui
     const anim = this.anim
@@ -402,33 +471,22 @@ export class BreathingRoomLevelCardUI extends BaseScriptComponent {
     // A pulse belongs to the level it was started for; a new level starts from rest.
     anim.cancelPulse()
     anim.cancelMeaningFade()
+    anim.cancelVerdictColor()
 
     this.enterLayout(false)
-    this.showHeader(true)
-    setHeaderHeight(ui, HEADER_FEEL_H)
-    setItemShown(ui.round.item, false)
-    setItemShown(ui.number.item, true)
-    setItemShown(ui.startAgain.item, true)
+    this.showSections({header: true, status: true, hero: true, meaning: true, buttons: true})
 
+    ui.status.text.text.text = this.pushedStatus
     ui.number.text.text = this.pushedNumber
-    const sec = animated ? this.colorSec() : 0
-    anim.tweenNumberColor(this.lastAccent, sec)
-    anim.tweenBarAccent(this.lastAccent, sec)
-    setItemShown(ui.accentBar.item, true)
-    this.applyScale(true)
+    ui.unit.text.text = this.pushedUnit.replace(" per ", "\nper ")
+    anim.tweenAccent(this.lastAccent, animated ? this.colorSec() : 0)
+    this.applyScale(true, animated)
+    if (!this.spaceCancel) this.setSpace(this.spaceTarget)
 
-    ui.meaning.text.text = this.pushedMeaning
-    setTextColor(ui.meaning.text, TEXT_SECONDARY)
-    setItemShown(ui.meaning.item, true)
-
-    setItemShown(ui.prompt.item, false)
-    setItemShown(ui.verdict.item, false)
-    setItemShown(ui.detail.item, false)
-
-    ui.source.text.text = this.pushedSource
-    setItemShown(ui.source.item, true)
-
-    setItemShown(ui.buttonRow.item, true)
+    setIconShown(ui.meaning.icon, false)
+    ui.meaning.text.text.text = this.pushedMeaning
+    setTextColor(ui.meaning.text.text, TEXT_SECONDARY)
+    this.applySource()
     this.applyFeelButtons()
 
     if (startMeaningHold) {
@@ -445,31 +503,16 @@ export class BreathingRoomLevelCardUI extends BaseScriptComponent {
     if (!ui || !anim) return
     anim.cancelPulse()
     anim.cancelMeaningFade()
+    anim.cancelVerdictColor()
 
     this.enterLayout(true)
-    this.showHeader(true)
-    setHeaderHeight(ui, HEADER_EYE_H)
-    setItemShown(ui.number.item, false)
-    ui.round.text.text = this.pushedRound
-    setItemShown(ui.round.item, true)
-    setItemShown(ui.startAgain.item, true)
-
-    setItemShown(ui.accentBar.item, false)
-    this.applyScale(false)
-    setItemShown(ui.meaning.item, false)
-    setItemShown(ui.buttonRow.item, false)
-
-    anim.cancelVerdictColor()
-    ui.verdict.text.text = ""
-    ui.detail.text.text = ""
-    setItemShown(ui.verdict.item, false)
-    setItemShown(ui.detail.item, false)
-
+    this.showSections({header: true, prompt: true})
+    this.applyScale(false, false)
+    ui.round.text.text.text = this.pushedRound
+    ui.verdict.text.text.text = ""
+    ui.detail.text.text.text = ""
     ui.prompt.text.text = this.pushedPrompt
-    setItemShown(ui.prompt.item, true)
-
-    ui.source.text.text = this.pushedSource
-    setItemShown(ui.source.item, true)
+    this.applySource()
   }
 
   private renderVerdict(animated: boolean): void {
@@ -480,28 +523,21 @@ export class BreathingRoomLevelCardUI extends BaseScriptComponent {
     anim.cancelMeaningFade()
 
     this.enterLayout(true)
-    this.showHeader(true)
-    setHeaderHeight(ui, HEADER_EYE_H)
-    setItemShown(ui.number.item, false)
-    ui.round.text.text = this.pushedRound
-    setItemShown(ui.round.item, true)
-    setItemShown(ui.startAgain.item, true)
+    this.showSections({header: true, verdict: true, detail: true})
+    this.applyScale(false, false)
+    ui.round.text.text.text = this.pushedRound
 
-    setItemShown(ui.accentBar.item, false)
-    this.applyScale(false)
-    setItemShown(ui.meaning.item, false)
-    setItemShown(ui.buttonRow.item, false)
-    setItemShown(ui.prompt.item, false)
-
-    ui.verdict.text.text = this.pushedHeadline
+    const icons = this.icons
+    const tex = icons ? (this.verdictCorrect ? icons.right : icons.wrong) : null
+    if (tex) ui.verdict.icon.image.mainPass.baseTex = tex
+    setIconColor(ui.verdict.icon, this.verdictIconColor)
+    setIconShown(ui.verdict.icon, tex !== null)
+    ui.verdict.text.text.text = this.pushedHeadline
     anim.tweenVerdictColor(this.verdictAccent, animated ? this.colorSec() : 0)
-    setItemShown(ui.verdict.item, true)
 
-    ui.detail.text.text = this.pushedDetail
-    setItemShown(ui.detail.item, true)
-
-    ui.source.text.text = this.pushedSource
-    setItemShown(ui.source.item, true)
+    setIconShown(ui.detail.icon, false)
+    ui.detail.text.text.text = this.pushedDetail
+    this.applySource()
   }
 
   private renderIntro(animated: boolean): void {
@@ -513,68 +549,100 @@ export class BreathingRoomLevelCardUI extends BaseScriptComponent {
     anim.cancelVerdictColor()
 
     this.enterLayout(false)
-    this.showHeader(false)
+    this.showSections({header: false, intro: true, meaning: true, detail: true, buttons: true})
     ui.introTitle.text.text = this.pushedTitle
-    setItemShown(ui.introTitle.item, true)
-    anim.tweenBarAccent(this.lastAccent, animated ? this.colorSec() : 0)
-    setItemShown(ui.accentBar.item, true)
-    this.applyScale(false)
+    ui.tagline.text.text = this.pushedTagline
+    anim.tweenAccent(this.lastAccent, animated ? this.colorSec() : 0)
+    this.applyScale(true, animated)
 
-    // The line stays: it is the whole explanation, so no hold and fade.
-    ui.meaning.text.text = this.pushedMeaning
-    setTextColor(ui.meaning.text, TEXT_PRIMARY)
-    setItemShown(ui.meaning.item, true)
+    // The lines stay: they are the whole explanation, so no hold and fade.
+    setIconShown(ui.meaning.icon, true)
+    setIconColor(ui.meaning.icon, this.lastAccent)
+    ui.meaning.text.text.text = this.pushedMeaning
+    setTextColor(ui.meaning.text.text, TEXT_PRIMARY)
+    setIconShown(ui.detail.icon, true)
+    setIconColor(ui.detail.icon, this.lastAccent)
+    ui.detail.text.text.text = this.pushedDetail
+    this.applySource()
 
-    setItemShown(ui.prompt.item, false)
-    ui.verdict.text.text = ""
-    setItemShown(ui.verdict.item, false)
-    ui.detail.text.text = this.pushedDetail
-    setItemShown(ui.detail.item, true)
-
-    ui.source.text.text = this.pushedSource
-    setItemShown(ui.source.item, true)
-
-    setItemShown(ui.buttonRow.item, true)
     setItemShown(ui.fewer.item, false)
     setItemShown(ui.more.item, false)
     setItemShown(ui.testEye.item, false)
     setItemShown(ui.begin.item, true)
   }
 
-  /** Header row (number or round, Start again) in every state but the intro, which has its title. */
-  private showHeader(shown: boolean): void {
+  /** Source line with its book icon (no source: no icon, so an empty line stays empty). */
+  private applySource(): void {
     const ui = this.ui
     if (!ui) return
-    setItemShown(ui.header.item, shown)
-    setItemShown(ui.introTitle.item, !shown)
+    ui.source.text.text.text = this.pushedSource
+    setIconShown(ui.source.icon, this.pushedSource !== "")
+    setIconColor(ui.source.icon, withAlpha(TEXT_SECONDARY, 0.8))
   }
 
-  private applyScale(shown: boolean): void {
+  // ─── Gauge ────────────────────────────────────────────────────────────────
+
+  /** The gauge: hidden, the intro's whole scale, or lit up to the current level. */
+  private applyScale(shown: boolean, animated: boolean): void {
     const ui = this.ui
     if (!ui) return
     const show = shown && this.scaleLabels.length > 0
     setItemShown(ui.scale.item, show)
     if (!show) {
-      this.stopSpace()
+      this.stopGauge()
       return
     }
-    setItemShown(ui.space.item, this.spaceTarget > 0)
-    setTextColor(ui.space.text, this.lastAccent)
-    if (!this.spaceCancel) this.setSpace(this.spaceTarget)
-    const dim = withAlpha(TEXT_SECONDARY, SCALE_DIM_ALPHA)
-    for (let i = 0; i < ui.scaleSteps.length; i++) {
-      const step = ui.scaleSteps[i]
+    const whole = this.scaleActive < 0
+    const targets: vec4[] = []
+    for (let i = 0; i < ui.segments.length; i++) {
+      const seg = ui.segments[i]
       const label = i < this.scaleLabels.length ? this.scaleLabels[i] : ""
-      setItemShown(step.item, label !== "")
-      if (label === "") continue
+      setItemShown(seg.cell.item, label !== "")
+      const tone = i < this.scaleColors.length ? this.scaleColors[i] : TEXT_PRIMARY
       const active = i === this.scaleActive
-      step.text.text = label
-      step.text.weight = active ? TYPE.boldWeight : SCALE_REST_WEIGHT
-      setTextColor(step.text, active ? this.lastAccent : dim)
+      if (whole) targets.push(withAlpha(tone, SEG_INTRO_ALPHA))
+      else if (active) targets.push(withAlpha(tone, 1))
+      else if (i < this.scaleActive) targets.push(withAlpha(tone, SEG_PASSED_ALPHA))
+      else targets.push(copyColor(SEG_TRACK, SEG_TRACK))
+      seg.label.text.text = label
+      applyFont(seg.label.text, active ? "display" : "body")
+      setTextColor(seg.label.text, active ? TEXT_PRIMARY : withAlpha(TEXT_SECONDARY, whole ? 0.85 : SEG_LABEL_DIM_ALPHA))
+    }
+    this.runGauge(targets, animated)
+  }
+
+  private runGauge(targets: vec4[], animated: boolean): void {
+    this.stopGauge()
+    const from = this.segShown.map((c) => copyColor(c, SEG_TRACK))
+    const set = (t: number) => {
+      const ui = this.ui
+      if (!ui) return
+      for (let i = 0; i < ui.segments.length && i < targets.length; i++) {
+        const c = t >= 1 ? copyColor(targets[i], targets[i]) : lerpColor(from[i], targets[i], t)
+        this.segShown[i] = c
+        ui.segments[i].bar.rect.backgroundColor = c
+      }
+    }
+    if (!animated) {
+      set(1)
+      return
+    }
+    this.gaugeCancel = tween01(GAUGE_TWEEN_SEC, set, () => {
+      this.gaugeCancel = null
+      set(1)
+    })
+  }
+
+  private stopGauge(): void {
+    if (this.gaugeCancel) {
+      this.gaugeCancel()
+      this.gaugeCancel = null
     }
   }
 
-  // Run the breathing-room number from `from` to the target (jump when there is nothing to run from).
+  // ─── Breathing room (line + share square) ─────────────────────────────────
+
+  // Run the breathing room from `from` to the target (jump when there is nothing to run from).
   private runSpace(from: number): void {
     this.stopSpace()
     const to = this.spaceTarget
@@ -602,7 +670,16 @@ export class BreathingRoomLevelCardUI extends BaseScriptComponent {
 
   private setSpace(m2: number): void {
     this.spaceShown = m2
-    if (this.ui) this.ui.space.text.text = m2 > 0 ? spaceText(m2) : ""
+    const ui = this.ui
+    if (!ui) return
+    ui.space.text.text = m2 > 0 ? spaceText(m2) : ""
+    const side = shareSide(m2)
+    ui.squareFill.rect.size = new vec2(side, side)
+    ui.squareFill.rect.cornerRadius = Math.min(0.35, side / 2)
+    ui.squareFill.so.enabled = side > 0.05
+    // The person icon shrinks with a tight share, so it never spills over the inner square.
+    const icon = Math.min(2.2, side * 0.62)
+    ui.squareIcon.so.getTransform().setLocalScale(new vec3(icon, icon, 1))
   }
 
   private applyFeelButtons(): void {

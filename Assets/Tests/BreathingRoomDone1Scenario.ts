@@ -6,7 +6,7 @@ import {DefaultLeafInteractor} from "Leaf.lspkg/Interactors/interactor/DefaultLe
 import {Scenario} from "Leaf.lspkg/Scenarios/scenario/Scenario"
 import {expect} from "Leaf.lspkg/Utils/common/Expect"
 import {sleep} from "Leaf.lspkg/Utils/common/Utils"
-import {spacePerPersonM2, spaceText} from "../Scripts/BreathingRoomState"
+import {spacePerPersonM2, spaceText, statusText} from "../Scripts/BreathingRoomState"
 import {begin, enabled, press, text, waitSettled} from "./BreathingRoomLeafHelpers"
 
 @component
@@ -39,7 +39,10 @@ export class BreathingRoomDone1Scenario extends Scenario {
     expect(s.intro).toBe(false)
     expect(s.mode).toBe("feel")
     expect(s.density).toBe(1)
-    expect(text("LevelNumberText")).toBe("1 / m²")
+    // v2 card: the density is a big digit with its unit beside it, under the status pill.
+    expect(text("LevelNumberText")).toBe("1")
+    expect(text("LevelUnitText")).toBe("people\nper m²")
+    expect(text("LevelStatusText")).toBe("SAFE")
     expect(text("LevelSpaceText")).toBe("Breathing room: 1 m²")
     expect(enabled("CountSquare")).toBe(true)
     expect(s.countSquareExpected).toBe(1)
@@ -51,7 +54,8 @@ export class BreathingRoomDone1Scenario extends Scenario {
       print("[LEAF] Done1 level " + d + ": " + JSON.stringify(s))
       expect(s.density).toBe(d)
       expect(s.numberText).toBe(d + " / m²")
-      expect(text("LevelNumberText")).toBe(d + " / m²")
+      expect(text("LevelNumberText")).toBe(String(d))
+      expect(text("LevelStatusText")).toBe(statusText(d))
       expect(s.countSquareExpected).toBe(d)
       expect(s.countSquareMeasured).toBe(d)
       await sleep(800) // the breathing-room number runs to its new value over 0.7 s

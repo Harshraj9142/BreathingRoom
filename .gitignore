@@ -48,3 +48,5 @@ tempAssetGen/
 # Website build output and the Vercel CLI's local link
 web/dist/
 .vercel/
+# Font previews the font-selector tool downloads while searching
+.font_tmp/

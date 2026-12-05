@@ -199,7 +199,7 @@ export async function expectFreshStart(where: string): Promise<void> {
   expect(s.intro).toBe(false) // the intro shows on the first start only
   expect(s.mode).toBe("feel")
   expect(s.density).toBe(1)
-  expect(text("LevelNumberText")).toBe("1 / m²")
+  expect(text("LevelNumberText")).toBe("1") // the v2 card's density digit ("people per m²" beside it)
   expect(s.activeFigures).toBe(s.expectedFigures)
   expect(s.leavingFigures).toBe(0)
   expect(enabledFigures().length).toBe(s.expectedFigures)

@@ -17,11 +17,13 @@
 import { Answer, CELL_CM, LEVELS, Layout, Tone, bodiesInCell, buildLayout, toneFor } from "./CrowdLayout";
 import {
   BreathingRoomState,
+  DENSITY_UNIT,
   EYE_BANDS_SOURCE,
   EYE_PROMPT,
   INTRO_LINE,
   INTRO_SOURCE,
   INTRO_STAY,
+  INTRO_TAGLINE,
   INTRO_TITLE,
   SUMMARY_RULE,
   SUMMARY_SOURCE,
@@ -29,12 +31,14 @@ import {
   WAVE_LINE,
   WAVE_SOURCE,
   bestText,
+  densityDigit,
   numberText,
   reviewChip,
   roundText,
   scoreText,
   sourceForTone,
   spacePerPersonM2,
+  statusText,
   verdictDetail,
   verdictHeadline,
 } from "./BreathingRoomState";
@@ -64,6 +68,8 @@ const NO_FIGURE_CLEARANCE_CM = 9999;
 // are what cover it; farther ones are small and already dimmed by their distance band.
 const CARD_VEIL_MAX_AHEAD_CM = 200;
 const VERDICT_COLOR = new vec4(1, 1, 1, 1); // text-primary #FFFFFF
+// Verdict icon for a missed round: warm, never the danger tone (that colour means 5-6 per m²).
+const MISSED_COLOR = new vec4(1.0, 0.706, 0.659, 1); // #FFB4A8
 const ANCHOR_AFTER_FRAMES = 2; // the tracking pose is valid once the first frame has rendered
 // Best eye-test score on this device (persistent storage; nothing about the user is stored).
 const BEST_SCORE_KEY = "breathingRoom.bestScore";
@@ -202,6 +208,7 @@ export class BreathingRoomMain extends BaseScriptComponent {
     this.levelCard.onBegin.add(() => this.onBegin());
     this.eyeTestAnswers.onAnswer.add((e) => this.onAnswer(e.answer));
     this.eyeTestAnswers.onNext.add(() => this.onNext());
+    this.eyeTestAnswers.setToneColors(this.calmColor, this.risingColor, this.dangerColor);
     this.summaryCard.onStartAgain.add(() => this.startAgain());
 
     // Nothing shows until the stage is anchored under the user (next frames).
@@ -265,7 +272,9 @@ export class BreathingRoomMain extends BaseScriptComponent {
     this.crowd.setTouch(false, null, null);
     this.floor.hideCountSquare();
     this.audio.stopMurmur();
-    this.levelCard.showIntro(INTRO_TITLE, INTRO_LINE, INTRO_STAY, INTRO_SOURCE, this.calmColor);
+    // The intro shows the whole 1-2-4-6 gauge in its tone colours (activeIndex -1).
+    this.levelCard.setDensityScale(this.scaleLabels(), -1, 0, this.scaleColors());
+    this.levelCard.showIntro(INTRO_TITLE, INTRO_LINE, INTRO_STAY, INTRO_SOURCE, this.calmColor, INTRO_TAGLINE);
   }
 
   private onBegin(): void {
@@ -304,9 +313,9 @@ export class BreathingRoomMain extends BaseScriptComponent {
     this.floor.showCountSquare(cell.centerX, cell.centerZ, tiles, nearestTile(tiles, user), color);
     this.audio.setMurmurDensity(d);
 
-    this.levelCard.showLevel(numberText(d), level.line, level.source, color);
+    this.levelCard.showLevel(densityDigit(d), level.line, level.source, color, DENSITY_UNIT, statusText(d));
     this.levelCard.setFeelButtons(this.state.canFewer(), this.state.canMore(), this.state.canTestEye());
-    this.levelCard.setDensityScale(LEVELS.map((l) => String(l.density)), this.state.levelIndex, spacePerPersonM2(d));
+    this.levelCard.setDensityScale(this.scaleLabels(), this.state.levelIndex, spacePerPersonM2(d), this.scaleColors());
     if (level.tone === "danger") this.levelCard.pulseAccent();
     // Reach out: anyone your hand reaches into lights up in the level colour, with a soft tick.
     this.crowd.setTouch(true, color, () => this.audio.playTick());
@@ -362,6 +371,8 @@ export class BreathingRoomMain extends BaseScriptComponent {
         verdictDetail(result.density),
         sourceForTone(tone),
         VERDICT_COLOR,
+        result.correct,
+        result.correct ? this.calmColor : MISSED_COLOR,
       );
       if (result.correct) this.audio.playRight();
       else this.audio.playWrong();
@@ -395,6 +406,7 @@ export class BreathingRoomMain extends BaseScriptComponent {
       SUMMARY_TIP,
       SUMMARY_RULE,
       SUMMARY_SOURCE,
+      previousBest >= 0 && this.state.score > previousBest, // the same test bestText uses for "New best"
     );
   }
 
@@ -475,6 +487,15 @@ export class BreathingRoomMain extends BaseScriptComponent {
     const local = this.stageRoot.getTransform().getInvertedWorldTransform().multiplyPoint(world);
     const p = fromStageLocal(local.x, local.z);
     return { x: p.x, y: local.y, z: p.z };
+  }
+
+  // The level card's gauge: one label ("4 / m²") and one tone colour per feel level.
+  private scaleLabels(): string[] {
+    return LEVELS.map((l) => numberText(l.density));
+  }
+
+  private scaleColors(): vec4[] {
+    return LEVELS.map((l) => this.toneColor(l.tone));
   }
 
   private toneColor(tone: Tone): vec4 {
