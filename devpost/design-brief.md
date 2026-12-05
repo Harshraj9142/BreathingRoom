@@ -7,7 +7,7 @@ status: approved
 <!-- Filled in from Harsh's plan-lens answers (devpost/plan-lens-answers.md) and his plan (devpost/PLAN.md). Values he didn't choose are marked (default). -->
 
 ## The one spatial moment
-I'm standing in an empty square. Each pinch fills in life-size people around me: 1, 2, 4, then 6 per square metre. A glowing 1 m square on the floor just ahead always holds exactly that many people. At 6, that square splits into six tiles, each 41 cm wide, the card turns red and reads "Jammed so tight you can no longer choose where you go." I turn my head and there is nowhere to step.
+I'm standing in an empty square. Each pinch fills in life-size people around me: 1, 2, 4, then 6 per square metre. A glowing 1 m square on the floor just ahead always holds exactly that many people. At 6, that square splits into six tiles, each 50 cm wide and 33 cm deep, narrower than the 60 cm a standing adult takes up, the card turns red and reads "Jammed so tight you can no longer choose where you go." I turn my head and there is nowhere to step.
 
 ## Why it belongs on glasses
 - Uses: draws in the world (the crowd stands around my own body at real size) and leaves my body free (I turn and look over shoulders).
@@ -63,6 +63,8 @@ Each one can be checked in Lens Studio's preview.
 ## Risks and open questions
 - Performance: 6 × 6 m at 6 per m² is about 215 figures. Keep the figure mesh very low-poly. If the preview drops frames, shrink the patch to 5 × 5 m.
 - Looking down: the count square sits on the floor 70 to 100 cm ahead, well below the narrow view of the glasses when I look straight ahead. I look down to count it and up to read the card. Check in the preview that this feels natural.
+- Card inside the crowd (open): from 2 per m² up, people in the count square stand 35 to 135 cm ahead, where the card hangs at chest and head height, so figures may cut through the card and hide its text. Built as placed above; check in the preview and move it with a design note if needed.
+- 25 cm clearance: at 6 per m² the person directly ahead stands about 33 cm away, centre to centre, so a tall figure's head can come within 25 cm of my eyes. The build must keep that clearance and the LEAF test must measure it.
 - Real floor space: on real glasses a life-size crowd would pass through real furniture. Known limitation.
 - Sensitive topic: no disaster images, no victims, sober wording, every number sourced (see `devpost/PLAN.md` section 9).
 - Feel unproven: how standing inside 6 per m² feels on real glasses can't be judged in the preview.
