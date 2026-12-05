@@ -41,6 +41,9 @@ export class BreathingRoomDone2Scenario extends Scenario {
     s = await waitSettled()
     print("[LEAF] Done2 at 6: " + JSON.stringify(s))
 
+    // The heartbeat has come in (it is silent below 3 per m²).
+    expect(s.heartbeat > 0).toBe(true)
+
     // Danger colour on the number.
     expect(s.tone).toBe("danger")
     const c = textComponent("LevelNumberText").textFill.color

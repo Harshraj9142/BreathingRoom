@@ -53,6 +53,7 @@ export class BreathingRoomDone3Scenario extends Scenario {
     print("[LEAF] Done3 heads lit sequence " + JSON.stringify(seen) + " over " + revealSec.toFixed(2) + " s; " + JSON.stringify(s))
 
     expect(s.headsTotal).toBe(d)
+    expect(s.heartbeat).toBe(0) // no heartbeat in the eye test: it would give the answer away
     expect(seen[seen.length - 1]).toBe(d)
     for (let i = 1; i < seen.length; i++) expect(seen[i] - seen[i - 1]).toBe(1)
     // Every head from the first observed one to d was seen on its own.

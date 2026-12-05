@@ -522,6 +522,7 @@ export class BreathingRoomMain extends BaseScriptComponent {
       veiledFigures: ready ? this.crowd.veiledCount() : 0,
       wavesStarted: ready ? this.crowd.waveCount() : 0,
       waving: ready && this.crowd.isWaving(),
+      heartbeat: ready ? this.audio.heartbeatVolume() : 0,
       eyeRound: inFeel ? 0 : s.round + 1,
       eyeRoundCount: s.roundCount,
       eyeDensity: inFeel ? 0 : s.roundDensity(),

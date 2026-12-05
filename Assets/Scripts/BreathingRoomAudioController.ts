@@ -10,16 +10,20 @@
  *     the answer.
  *   - One non-spatial "SfxEmitter" with three AudioComponents (tick / right / wrong)
  *     so one-shots can overlap each other.
+ *   - A soft heartbeat loop ("HeartbeatEmitter", non-spatial) that comes in only as the crowd
+ *     gets dangerous (silent at 1 and 2 per m², heartbeatAt4, heartbeatAt6), ramped with the
+ *     murmur; silent in the eye test, where it would give the answer away.
  *
  * @INPUTS
- *   murmurTrack, tickTrack, rightTrack, wrongTrack : AudioTrackAsset (optional; a
+ *   murmurTrack, tickTrack, rightTrack, wrongTrack, heartbeatTrack : AudioTrackAsset (optional; a
  *     module-level requireAsset fallback from Assets/GeneratedSFX is used when unwired)
- *   murmurAt1, murmurAt2, murmurAt4, murmurAt6, eyeTestMurmur, sfxVolume : number 0..1
+ *   murmurAt1, murmurAt2, murmurAt4, murmurAt6, eyeTestMurmur, sfxVolume,
+ *   heartbeatAt4, heartbeatAt6 : number 0..1
  *   spatialMurmur : boolean
  *
  * PUBLIC API
  *   setMurmurDensity(density) · setMurmurEyeTest() · stopMurmur()
- *   playTick() · playRight() · playWrong() · murmurVolume()
+ *   playTick() · playRight() · playWrong() · murmurVolume() · heartbeatVolume()
  *
  * MUST NOT
  *   - record, read or analyse microphone audio (no AudioTrackAsset from a mic, ever);
@@ -37,6 +41,8 @@ const MURMUR_FALLBACK = requireAsset("../GeneratedSFX/CrowdMurmurLoop.wav") as A
 const TICK_FALLBACK = requireAsset("../GeneratedSFX/HeadTick.wav") as AudioTrackAsset;
 const RIGHT_FALLBACK = requireAsset("../GeneratedSFX/RightChime.wav") as AudioTrackAsset;
 const WRONG_FALLBACK = requireAsset("../GeneratedSFX/WrongTone.wav") as AudioTrackAsset;
+const HEARTBEAT_FALLBACK = requireAsset("../GeneratedSFX/Heartbeat.wav") as AudioTrackAsset;
+const HEARTBEAT_EMITTER_NAME = "HeartbeatEmitter";
 
 /** Murmur volume ramp length, seconds (400 ms). */
 const RAMP_SECONDS = 0.4;
@@ -66,6 +72,19 @@ export class BreathingRoomAudioController extends BaseScriptComponent {
   @allowUndefined
   @hint("Low tone for a wrong answer. Falls back to GeneratedSFX/WrongTone.wav.")
   wrongTrack: AudioTrackAsset;
+
+  @input
+  @allowUndefined
+  @hint("Soft heartbeat loop for dense crowds. Falls back to GeneratedSFX/Heartbeat.wav.")
+  heartbeatTrack: AudioTrackAsset;
+
+  @input
+  @widget(new SliderWidget(0, 1, 0.05))
+  heartbeatAt4: number = 0.25;
+
+  @input
+  @widget(new SliderWidget(0, 1, 0.05))
+  heartbeatAt6: number = 0.55;
 
   @input
   @widget(new SliderWidget(0, 1, 0.05))
@@ -99,6 +118,11 @@ export class BreathingRoomAudioController extends BaseScriptComponent {
   private tickAudio: AudioComponent | null = null;
   private rightAudio: AudioComponent | null = null;
   private wrongAudio: AudioComponent | null = null;
+  private heartAudio: AudioComponent | null = null;
+  private heartPlaying = false;
+  private heartCurrent = 0;
+  private heartFrom = 0;
+  private heartTarget = 0;
 
   private started = false;
   private murmurPlaying = false;
@@ -130,6 +154,9 @@ export class BreathingRoomAudioController extends BaseScriptComponent {
     this.tickAudio = this.makeOneShot(sfx, this.tickTrack ? this.tickTrack : TICK_FALLBACK);
     this.rightAudio = this.makeOneShot(sfx, this.rightTrack ? this.rightTrack : RIGHT_FALLBACK);
     this.wrongAudio = this.makeOneShot(sfx, this.wrongTrack ? this.wrongTrack : WRONG_FALLBACK);
+    const heart = global.scene.createSceneObject(HEARTBEAT_EMITTER_NAME);
+    heart.setParent(root);
+    this.heartAudio = this.makeOneShot(heart, this.heartbeatTrack ? this.heartbeatTrack : HEARTBEAT_FALLBACK);
 
     this.createEvent("OnStartEvent").bind(() => this.onStart());
     this.createEvent("UpdateEvent").bind(() => this.onUpdate());
@@ -139,17 +166,25 @@ export class BreathingRoomAudioController extends BaseScriptComponent {
 
   /** Murmur level for a crowd density (people per m²). 400 ms ramp; starts the loop. */
   setMurmurDensity(density: number): void {
+    this.heartTarget = clamp01(this.heartbeatForDensity(density));
     this.beginRamp(this.levelForDensity(density), false);
   }
 
-  /** Fixed eye-test murmur level, independent of density. */
+  /** Fixed eye-test murmur level, independent of density; no heartbeat. */
   setMurmurEyeTest(): void {
+    this.heartTarget = 0;
     this.beginRamp(this.eyeTestMurmur, false);
   }
 
-  /** Ramp the murmur to 0 over 400 ms, then stop the emitters. */
+  /** Ramp the murmur (and heartbeat) to 0 over 400 ms, then stop the emitters. */
   stopMurmur(): void {
+    this.heartTarget = 0;
     this.beginRamp(0, true);
+  }
+
+  /** Current ramped heartbeat volume (0..1). */
+  heartbeatVolume(): number {
+    return this.heartCurrent;
   }
 
   playTick(): void {
@@ -186,7 +221,7 @@ export class BreathingRoomAudioController extends BaseScriptComponent {
         }
       }
     }
-    for (const ac of [this.tickAudio, this.rightAudio, this.wrongAudio]) {
+    for (const ac of [this.tickAudio, this.rightAudio, this.wrongAudio, this.heartAudio]) {
       if (!ac) continue;
       try {
         ac.playbackMode = Audio.PlaybackMode.LowLatency;
@@ -207,11 +242,18 @@ export class BreathingRoomAudioController extends BaseScriptComponent {
     const t = (getTime() - this.rampStart) / RAMP_SECONDS;
     if (t >= 1) {
       this.current = this.rampTarget;
+      this.heartCurrent = this.heartTarget;
       this.ramping = false;
     } else {
-      this.current = this.rampFrom + (this.rampTarget - this.rampFrom) * Math.max(0, t);
+      const u = Math.max(0, t);
+      this.current = this.rampFrom + (this.rampTarget - this.rampFrom) * u;
+      this.heartCurrent = this.heartFrom + (this.heartTarget - this.heartFrom) * u;
     }
     this.applyVolume();
+    if (!this.ramping && this.heartCurrent <= 0 && this.heartPlaying && this.heartAudio) {
+      this.heartAudio.stop(false);
+      this.heartPlaying = false;
+    }
     if (!this.ramping && this.stopAfterRamp && this.current <= 0) {
       this.stopAfterRamp = false;
       if (this.murmurPlaying) {
@@ -256,9 +298,28 @@ export class BreathingRoomAudioController extends BaseScriptComponent {
     this.stopAfterRamp = stopAfter;
     if (!this.started) return; // onStart picks up the stored target
     this.rampFrom = this.current;
+    this.heartFrom = this.heartCurrent;
     this.rampStart = getTime();
     this.ramping = true;
     if (this.rampTarget > 0 && !this.murmurPlaying) this.startLoop();
+    if (this.heartTarget > 0 && !this.heartPlaying) this.startHeartbeat();
+  }
+
+  private startHeartbeat(): void {
+    const ac = this.heartAudio;
+    if (!ac || !ac.audioTrack) {
+      this.warnOnce("heartbeat", "BreathingRoomAudio: no heartbeat track, loop skipped");
+      return;
+    }
+    ac.volume = this.heartCurrent;
+    ac.play(-1);
+    this.heartPlaying = true;
+  }
+
+  /** 0 at 1 and 2 per m²; heartbeatAt4 at 3 to 4; heartbeatAt6 at 5 and up. */
+  private heartbeatForDensity(density: number): number {
+    if (!(density > 2)) return 0;
+    return density <= 4 ? this.heartbeatAt4 : this.heartbeatAt6;
   }
 
   private startLoop(): void {
@@ -275,6 +336,7 @@ export class BreathingRoomAudioController extends BaseScriptComponent {
 
   private applyVolume(): void {
     for (const ac of this.murmurEmitters) ac.volume = this.current;
+    if (this.heartAudio && this.heartPlaying) this.heartAudio.volume = this.heartCurrent;
   }
 
   private playOneShot(ac: AudioComponent | null, name: string): void {

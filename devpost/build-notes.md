@@ -196,6 +196,12 @@ does not bring it back. Capture: `devpost/captures/intro.png`.
   follow one by one, 0.12 s apart.
 - LEAF Done2 after these: worst clearance 29.1 cm settled, 28.7 cm during the push (5.0° lean).
 
+- **Heartbeat.** A soft synthesised heartbeat loop (`Assets/GeneratedSFX/Heartbeat.wav`, 88 bpm,
+  made by `tools/heartbeat.py`, no samples) comes in with the crowd: silent at 1 and 2 per m²,
+  `heartbeatAt4` 0.25, `heartbeatAt6` 0.55, ramped with the murmur; silent in the eye test (it
+  would give the answer away) and the summary. Snapshot `heartbeat`; LEAF Done2 checks it plays at
+  6, Done3 that it is silent in the eye test.
+
 `npm test`: 51 of 51. LEAF: 5 of 5.
 
 ## Still left
