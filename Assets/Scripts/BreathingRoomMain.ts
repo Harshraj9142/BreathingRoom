@@ -194,6 +194,7 @@ export class BreathingRoomMain extends BaseScriptComponent {
   }
 
   private onStart(): void {
+    this.crowd.setViewer(this.cameraObject);
     this.levelCard.onMorePeople.add(() => this.onMorePeople());
     this.levelCard.onFewer.add(() => this.onFewer());
     this.levelCard.onTestMyEye.add(() => this.onTestMyEye());

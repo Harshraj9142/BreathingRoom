@@ -40,7 +40,9 @@ import {
   stepBobCm,
   STEP_BOB_CM,
   STEP_IN_CM,
+  labelOffset,
 } from "./BreathingRoomCrowdMotion";
+import type { LabelOffset, LabelSpot } from "./BreathingRoomCrowdMotion";
 import { FIGURE_LOOKS, getFigureMesh, lodForRank } from "./BreathingRoomFigureMesh";
 import { figureName, MAX_FIGURES, FIGURE_HEAD_START_Y, headCountName, MAX_HEAD_COUNTS } from "./BreathingRoomSceneContracts";
 import { textSizeForEm, TYPE } from "./UIKitHelpers";
@@ -145,6 +147,9 @@ interface HeadCount {
   fig: Fig | null; // whose head it counts (null: free)
   startSec: number; // when it popped in
   popping: boolean;
+  dx: number; // stepped aside (local x, z) or raised (liftCm) clear of the labels already shown
+  dz: number;
+  liftCm: number;
 }
 
 interface Wave {
@@ -201,6 +206,7 @@ export class BreathingRoomCrowdController extends BaseScriptComponent {
   private touched: Fig[] = [];
   private touches = 0;
   private hands: TrackedHand[] | null = null;
+  private viewer: SceneObject | null = null;
 
   private variants: Material[] = [];
   private variantsBuilt = false;
@@ -325,6 +331,11 @@ export class BreathingRoomCrowdController extends BaseScriptComponent {
    * Eye-test count-along: show `label` ("1", "2", ...) over this body's head in `color`, popping up
    * and facing the viewer; null takes it away. At most MAX_HEAD_COUNTS at once.
    */
+  /** The camera, so count-along labels can keep clear of each other as seen from the eye. */
+  setViewer(camera: SceneObject | null): void {
+    this.viewer = camera;
+  }
+
   setHeadCount(bodyIndex: number, label: string | null, color: vec4 | null): void {
     if (!this.layout || bodyIndex < 0 || bodyIndex >= this.byBody.length) return;
     const f = this.byBody[bodyIndex];
@@ -338,6 +349,10 @@ export class BreathingRoomCrowdController extends BaseScriptComponent {
     if (!hc) hc = this.freeHeadCount();
     if (!hc) return;
     hc.fig = f;
+    const off = this.headCountOffset(hc, f);
+    hc.dx = off.dx;
+    hc.dz = off.dz;
+    hc.liftCm = off.liftCm;
     hc.text.text = label;
     if (color) hc.text.textFill.color = new vec4(color.x, color.y, color.z, 1);
     hc.startSec = getTime();
@@ -624,12 +639,28 @@ export class BreathingRoomCrowdController extends BaseScriptComponent {
     if (!f) return;
     const p = f.tr.getLocalPosition();
     const e = 1 - (1 - u) * (1 - u) * (1 - u); // ease out
-    const y = f.heightCm + HEAD_COUNT_ABOVE_CM - HEAD_COUNT_RISE_CM * (1 - e);
-    h.tr.setLocalPosition(new vec3(p.x, y, p.z));
+    const y = f.heightCm + HEAD_COUNT_ABOVE_CM + h.liftCm - HEAD_COUNT_RISE_CM * (1 - e);
+    h.tr.setLocalPosition(new vec3(p.x + h.dx, y, p.z + h.dz));
     const toUser = new vec3(this.lastUser.x - p.x, 0, -this.lastUser.z - p.z);
     if (toUser.length > 1) h.tr.setLocalRotation(quat.lookAt(toUser.normalize(), vec3.up()));
     const k = 0.5 + 0.5 * e;
     h.tr.setLocalScale(new vec3(k, k, k));
+  }
+
+  // Where a new label goes so it does not sit on one already shown in the same line of sight from
+  // the eye (at 6 per m² the rows of the lit square are almost behind each other).
+  private headCountOffset(h: HeadCount, f: Fig): LabelOffset {
+    if (!this.viewer) return { dx: 0, dz: 0, liftCm: 0 };
+    const inv = this.getSceneObject().getTransform().getInvertedWorldTransform();
+    const eye = inv.multiplyPoint(this.viewer.getTransform().getWorldPosition());
+    const p = f.tr.getLocalPosition();
+    const shown: LabelSpot[] = [];
+    for (const o of this.headCounts) {
+      if (o === h || !o.fig) continue;
+      const q = o.fig.tr.getLocalPosition();
+      shown.push({ x: q.x + o.dx, z: q.z + o.dz, y: o.fig.heightCm + HEAD_COUNT_ABOVE_CM + o.liftCm });
+    }
+    return labelOffset(eye.x, eye.y, eye.z, { x: p.x, z: p.z, y: f.heightCm + HEAD_COUNT_ABOVE_CM }, shown);
   }
 
   private hideHeadCount(h: HeadCount): void {
@@ -656,7 +687,7 @@ export class BreathingRoomCrowdController extends BaseScriptComponent {
     t.setRenderOrder(HEAD_COUNT_RENDER_ORDER);
     const half = HEAD_COUNT_EM_CM;
     t.layoutRect = Rect.create(-half, half, -half / 2, half / 2);
-    const h: HeadCount = { so, tr: so.getTransform(), text: t, fig: null, startSec: 0, popping: false };
+    const h: HeadCount = { so, tr: so.getTransform(), text: t, fig: null, startSec: 0, popping: false, dx: 0, dz: 0, liftCm: 0 };
     this.headCounts.push(h);
     return h;
   }

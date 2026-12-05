@@ -226,6 +226,19 @@ does not bring it back. Capture: `devpost/captures/intro.png`.
 
 `npm test`: 52 of 52. LEAF: 5 of 5.
 
+## Count-along numbers kept apart (5 Dec evening)
+
+- At 4 and 6 per m² the lit square's rows stand almost behind each other as seen from the eye,
+  so the numbers stacked into "1 5 3" heaps. Now each new number checks the ones already shown
+  (`labelOffset` in `BreathingRoomCrowdMotion.ts`): if one is within 3° sideways and 2.6° in
+  height, it steps 3.15° to the right, then left, up to three steps, and only if all are taken
+  goes higher (`labelLiftCm`). Stepping aside keeps the numbers at head height; lifting them first
+  pushed the third one out of the preview's view. Main hands the camera to the crowd
+  (`setViewer`) for this.
+- Capture: `devpost/captures/eye-test-count.png` (4 per m², numbers 1 to 4 apart).
+
+`npm test`: 54 of 54. LEAF: 5 of 5.
+
 ## Still left
 - [x] The two design calls and the three design notes: done in the design pass above. "1 / m²"
   still has no source line (baseline level, left as is).

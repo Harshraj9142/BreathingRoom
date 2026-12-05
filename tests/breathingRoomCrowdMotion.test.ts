@@ -3,6 +3,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  labelLiftCm,
+  labelOffset,
+  LABEL_SAME_DIR_DEG,
+  LABEL_GAP_DEG,
+  LABEL_MAX_LIFT_CM,
   GLANCE_SEC,
   glanceDegFor,
   IDLE_DRIFT_DEG,
@@ -132,4 +137,55 @@ test("idle turning: bounded, smooth, and less room to turn the denser the crowd"
     assert.ok(sawGlance, `density ${d}: someone looks aside`);
   }
   assert.equal(idleYawRad(5, 0.3, 0, 0), 0);
+});
+
+test("count-along labels in one line of sight are lifted apart, others stay put", () => {
+  const eye = { x: 0, y: 160, z: 0 };
+  const el = (p: { x: number; y: number; z: number }) => (Math.atan2(p.y - eye.y, Math.hypot(p.x, p.z)) * 180) / Math.PI;
+  // Nothing shown: no lift.
+  assert.equal(labelLiftCm(eye.x, eye.y, eye.z, { x: 0, z: 300, y: 180 }, []), 0);
+  // Three rows straight ahead (the 6 per m² square, 33 cm deep tiles), labels at the same height.
+  const shown: { x: number; y: number; z: number }[] = [];
+  for (const z of [317, 350, 383]) {
+    const at = { x: 5, z, y: 182 };
+    const lift = labelLiftCm(eye.x, eye.y, eye.z, at, shown);
+    assert.ok(lift >= 0 && lift <= LABEL_MAX_LIFT_CM);
+    shown.push({ x: at.x, z: at.z, y: at.y + lift });
+  }
+  const els = shown.map(el).sort((a, b) => a - b);
+  for (let i = 1; i < els.length; i++) assert.ok(els[i] - els[i - 1] >= LABEL_GAP_DEG - 1e-6, `gap ${els[i] - els[i - 1]}`);
+  // A label 50 cm to the side (about 9 degrees) is its own line of sight: no lift.
+  assert.equal(labelLiftCm(eye.x, eye.y, eye.z, { x: 55, z: 330, y: 182 }, shown), 0);
+  // Never more than the cap, even behind a tall stack.
+  const tower = Array.from({ length: 30 }, (_, i) => ({ x: 0, z: 300, y: 182 + i * 14 }));
+  assert.ok(labelLiftCm(eye.x, eye.y, eye.z, { x: 0, z: 320, y: 182 }, tower) <= LABEL_MAX_LIFT_CM);
+});
+
+test("count-along labels step aside first, so the numbers stay at head height", () => {
+  const ex = 0, ey = 160, ez = 0;
+  const az = (p: { x: number; z: number }) => (Math.atan2(p.x - ex, p.z - ez) * 180) / Math.PI;
+  // Two columns 50 cm apart, three rows 33 cm deep: the 6 per m² lit square, 3 m ahead.
+  const spots = [
+    { x: -25, z: 317, y: 182 }, { x: 25, z: 317, y: 176 },
+    { x: -22, z: 350, y: 185 }, { x: 27, z: 350, y: 180 },
+    { x: -26, z: 383, y: 179 }, { x: 24, z: 383, y: 183 },
+  ];
+  const shown: { x: number; y: number; z: number }[] = [];
+  for (const at of spots) {
+    const o = labelOffset(ex, ey, ez, at, shown);
+    assert.equal(o.liftCm, 0, "no lift needed when there is room to the side");
+    shown.push({ x: at.x + o.dx, z: at.z + o.dz, y: at.y + o.liftCm });
+  }
+  // Every pair is apart sideways or in height, as seen from the eye.
+  for (let i = 0; i < shown.length; i++) {
+    for (let j = i + 1; j < shown.length; j++) {
+      const a = shown[i], b = shown[j];
+      const dAz = Math.abs(az(a) - az(b));
+      const elA = (Math.atan2(a.y - ey, Math.hypot(a.x, a.z)) * 180) / Math.PI;
+      const elB = (Math.atan2(b.y - ey, Math.hypot(b.x, b.z)) * 180) / Math.PI;
+      assert.ok(dAz >= LABEL_SAME_DIR_DEG - 1e-6 || Math.abs(elA - elB) >= LABEL_GAP_DEG - 1e-6, `labels ${i} and ${j} overlap`);
+    }
+  }
+  // A clear spot is kept as is.
+  assert.deepEqual(labelOffset(ex, ey, ez, { x: 120, z: 330, y: 180 }, shown), { dx: 0, dz: 0, liftCm: 0 });
 });

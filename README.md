@@ -37,7 +37,7 @@ is nowhere to step. Then a five-round eye test asks you to judge a crowd 3 m awa
 
 | Eye test | Summary |
 |---|---|
-| ![Eye-test verdict](devpost/captures/eye-test-verdict.png) | ![Summary card](devpost/captures/summary.png) |
+| ![Eye-test reveal: the lit heads counted 1 to 4](devpost/captures/eye-test-count.png) | ![Summary card](devpost/captures/summary.png) |
 
 - **Intro.** An empty room, what the Lens does, and one rule: stay put, the crowd comes to you.
 - **Feel mode.** Each pinch fills in people, far to near: each one steps in towards you, so the
@@ -58,7 +58,9 @@ is nowhere to step. Then a five-round eye test asks you to judge a crowd 3 m awa
 
 - **Eye test.** You stand behind a line on the floor; a crowd stands 3 m ahead. After you answer,
   one square metre lights up and its heads light one by one, each with a number over it (1, 2,
-  3 ...), so you see how to count. Then the card gives the true density.
+  3 ...), so you see how to count. A number that would land on one already shown steps to the
+  side, so they stay readable even when the rows stand right behind each other. Then the card
+  gives the true density.
 - **Summary.** Score, one chip per round (density, right or missed, popping in one by one), your
   best score, and the rule "Above 4 per m²: stop people coming in."
 
@@ -110,8 +112,8 @@ for example); this Lens uses Still's figures throughout so that the cards agree 
 
 ## Tests
 
-- `npm test`: 52 Node tests of the pure modules (layout counts, clearance, the lean limit, the mesh
-  budget, winding and footprint, the step-in and idle-turn motion, the touch test, the state machine and every
+- `npm test`: 54 Node tests of the pure modules (layout counts, clearance, the lean limit, the mesh
+  budget, winding and footprint, the step-in and idle-turn motion, the touch test, where the count-along numbers go, the state machine and every
   on-screen string).
 - LEAF, in Lens Studio's LEAF panel: five scenarios, one per done criterion in
   `devpost/design-brief.md`. They pinch the real buttons and read the live scene: the count square

@@ -7,7 +7,8 @@
  *   footfalls), the gentle per-figure sway (+/-1 cm, 3-5 s period), idle turning
  *   (a slow drift and now and then a look to one side, less room to turn the denser
  *   the crowd), and the 6 per m² crowd wave (a sideways lean bump, held inside each
- *   figure's clearance slack).
+ *   figure's clearance slack), and where the count-along labels go (a number that would sit
+ *   on one already shown in the same line of sight steps aside, or failing that goes higher).
  * Pure: no imports, no Lens globals, no decorators, erasable TypeScript only.
  *   Runs in Lens Studio and under `node --test` (Node 22 type stripping).
  * Must not: touch scene objects, read the clock, or use Math.random. Callers
@@ -190,4 +191,94 @@ export function hash01(n: number): number {
   x = Math.imul(x, 0x846ca68b);
   x ^= x >>> 16;
   return (x >>> 0) / 4294967296;
+}
+
+// ---- Count-along labels ----
+
+/** Labels closer than this sideways (degrees, seen from the eye) share a line of sight. */
+export const LABEL_SAME_DIR_DEG = 3;
+/** Smallest vertical gap (degrees) between two labels in one line of sight. */
+export const LABEL_GAP_DEG = 2.6;
+/** Never lift a label more than this (cm). */
+export const LABEL_MAX_LIFT_CM = 80;
+
+/** Where a label sits: x, z on the floor (cm, layout frame) and its height above the floor (cm). */
+export interface LabelSpot {
+  x: number;
+  z: number;
+  y: number;
+}
+
+/**
+ * Extra height (cm, 0 or more) for a new count-along label at `at`, seen from an eye at (ex, ey, ez),
+ * so that it sits at least LABEL_GAP_DEG above or below every label in `shown` that lies within
+ * LABEL_SAME_DIR_DEG sideways. Labels only ever go up, so the ones already shown never move.
+ */
+export function labelLiftCm(ex: number, ey: number, ez: number, at: LabelSpot, shown: LabelSpot[]): number {
+  const toRad = Math.PI / 180;
+  const d = Math.hypot(at.x - ex, at.z - ez);
+  if (!(d > 1)) return 0;
+  const az = Math.atan2(at.x - ex, at.z - ez);
+  const els: number[] = [];
+  for (const o of shown) {
+    const od = Math.hypot(o.x - ex, o.z - ez);
+    if (!(od > 1)) continue;
+    let daz = Math.atan2(o.x - ex, o.z - ez) - az;
+    while (daz > Math.PI) daz -= 2 * Math.PI;
+    while (daz < -Math.PI) daz += 2 * Math.PI;
+    if (Math.abs(daz) >= LABEL_SAME_DIR_DEG * toRad) continue;
+    els.push(Math.atan2(o.y - ey, od));
+  }
+  els.sort((a, b) => a - b);
+  const gap = LABEL_GAP_DEG * toRad;
+  let el = Math.atan2(at.y - ey, d);
+  for (const e of els) if (el > e - gap && el < e + gap) el = e + gap;
+  const lift = ey + d * Math.tan(el) - at.y;
+  return lift < 0.01 ? 0 : Math.min(LABEL_MAX_LIFT_CM, lift);
+}
+
+/** A count-along label's offset from its spot: sideways on the floor plane (dx, dz) and up (liftCm). */
+export interface LabelOffset {
+  dx: number;
+  dz: number;
+  liftCm: number;
+}
+
+function labelsClash(ex: number, ey: number, ez: number, a: LabelSpot, b: LabelSpot): boolean {
+  const toRad = Math.PI / 180;
+  const da = Math.hypot(a.x - ex, a.z - ez);
+  const db = Math.hypot(b.x - ex, b.z - ez);
+  if (!(da > 1) || !(db > 1)) return false;
+  let daz = Math.atan2(b.x - ex, b.z - ez) - Math.atan2(a.x - ex, a.z - ez);
+  while (daz > Math.PI) daz -= 2 * Math.PI;
+  while (daz < -Math.PI) daz += 2 * Math.PI;
+  if (Math.abs(daz) >= LABEL_SAME_DIR_DEG * toRad) return false;
+  return Math.abs(Math.atan2(b.y - ey, db) - Math.atan2(a.y - ey, da)) < LABEL_GAP_DEG * toRad;
+}
+
+/**
+ * Where a new count-along label goes so it does not sit on any label in `shown` (their final
+ * spots) as seen from the eye: its own spot if clear, else one to three steps to the right or left
+ * (a step is LABEL_SAME_DIR_DEG, square to the line of sight), else lifted (labelLiftCm). Stepping
+ * aside keeps every number at head height, in view.
+ */
+export function labelOffset(ex: number, ey: number, ez: number, at: LabelSpot, shown: LabelSpot[]): LabelOffset {
+  const d = Math.hypot(at.x - ex, at.z - ez);
+  if (!(d > 1)) return { dx: 0, dz: 0, liftCm: 0 };
+  const az = Math.atan2(at.x - ex, at.z - ez);
+  const step = 1.05 * d * Math.tan((LABEL_SAME_DIR_DEG * Math.PI) / 180);
+  const px = Math.cos(az);
+  const pz = -Math.sin(az);
+  for (const k of [0, 1, -1, 2, -2, 3, -3]) {
+    const c: LabelSpot = { x: at.x + px * k * step, z: at.z + pz * k * step, y: at.y };
+    let clear = true;
+    for (const o of shown) {
+      if (labelsClash(ex, ey, ez, c, o)) {
+        clear = false;
+        break;
+      }
+    }
+    if (clear) return { dx: c.x - at.x, dz: c.z - at.z, liftCm: 0 };
+  }
+  return { dx: 0, dz: 0, liftCm: labelLiftCm(ex, ey, ez, at, shown) };
 }
