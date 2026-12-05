@@ -242,7 +242,7 @@ export interface Level {
   source: string; // short source credit on the card
 }
 
-// Feel-mode levels. Wording is checked against the sources in PLAN.md before submission.
+// Feel-mode levels. Wording is checked against the sources in docs/project-plan.md before submission.
 export const LEVELS: Level[] = [
   { density: 1, tone: "calm", line: "Room to move.", source: "" },
   { density: 2, tone: "calm", line: "Busy. Events are typically assessed at 2 per m².", source: "Source: G. Keith Still (UK event guidance)" },

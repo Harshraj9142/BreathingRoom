@@ -28,7 +28,7 @@ export const INTRO_LINE = `Feel a crowd build from ${LEVELS[0].density} to ${LEV
 export const INTRO_STAY = "Stay put: the crowd comes to you.";
 export const INTRO_SOURCE = "Source: G. Keith Still";
 
-// 5 per m² upper limit (PLAN.md section 9).
+// 5 per m² upper limit (docs/project-plan.md section 9).
 const DANGER_SOURCE = "Source: G. Keith Still";
 
 export function numberText(d: number): string {

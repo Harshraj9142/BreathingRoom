@@ -5,7 +5,7 @@
 // specs-build-ui references/uikit-4.0.md contract, on Lens Studio 5.25.1.26112106.
 // It is NOT the specs-build-ui checked-in snapshot: that snapshot's version gate
 // did not pass (its header stamps "LS 5.25", not this exact build), and its dark
-// card palette contradicts the additive light palette in devpost/PLAN.md section 4.
+// card palette contradicts the additive light palette in docs/project-plan.md section 4.
 //
 // Non-component module. Only the BreathingRoom*UI.ts modules (and their
 // BreathingRoomLevelCard*.ts parts) import it.
@@ -58,7 +58,7 @@ export type ButtonStyle = "Primary" | "Secondary" | "Ghost"
 /** System 3.0 button shapes used here. */
 export type ButtonShape = "Rectangle" | "Capsule"
 
-// ─── Palette (devpost/PLAN.md section 4) ────────────────────────────────────
+// ─── Palette (docs/project-plan.md section 4) ────────────────────────────────────
 
 /** "#RRGGBB" to vec4 (0..1) with an explicit alpha. */
 export function hexColor(hex: string, alpha: number = 1): vec4 {
@@ -107,7 +107,7 @@ export function emForCap(capCm: number): number {
   return capCm / CAP_HEIGHT_PER_EM
 }
 
-/** Type scale at ~100 cm (PLAN.md section 4). All values are em-square cm. */
+/** Type scale at ~100 cm (docs/project-plan.md section 4). All values are em-square cm. */
 export const TYPE = {
   /** Density number: about 7 cm cap height, bold. */
   densityNumberEmCm: emForCap(7),

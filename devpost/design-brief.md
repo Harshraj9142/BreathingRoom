@@ -4,7 +4,7 @@ status: approved
 
 # Design brief: Breathing Room
 
-<!-- Filled in from Harsh's plan-lens answers (devpost/plan-lens-answers.md) and his plan (devpost/PLAN.md). Values he didn't choose are marked (default). -->
+<!-- Filled in from Harsh's plan-lens answers (docs/planning-answers.md) and his plan (docs/project-plan.md). Values he didn't choose are marked (default). -->
 
 ## The one spatial moment
 I'm standing in an empty square. Each pinch fills in life-size people around me: 1, 2, 4, then 6 per square metre. A glowing 1 m square on the floor just ahead always holds exactly that many people. At 6, that square splits into six tiles, each 50 cm wide and 33 cm deep, narrower than the 60 cm a standing adult takes up, the card turns red and reads "Jammed so tight you can no longer choose where you go." I turn my head and there is nowhere to step.
@@ -66,7 +66,7 @@ Each one can be checked in Lens Studio's preview.
 - Card inside the crowd (open): from 2 per m² up, people in the count square stand 35 to 135 cm ahead, where the card hangs at chest and head height, so figures may cut through the card and hide its text. Built as placed above; check in the preview and move it with a design note if needed.
 - 25 cm clearance: at 6 per m² the person directly ahead stands about 33 cm away, centre to centre, so a tall figure's head can come within 25 cm of my eyes. The build must keep that clearance and the LEAF test must measure it.
 - Real floor space: on real glasses a life-size crowd would pass through real furniture. Known limitation.
-- Sensitive topic: no disaster images, no victims, sober wording, every number sourced (see `devpost/PLAN.md` section 9).
+- Sensitive topic: no disaster images, no victims, sober wording, every number sourced (see `docs/project-plan.md` section 9).
 - Feel unproven: how standing inside 6 per m² feels on real glasses can't be judged in the preview.
 
 ## Build notes for CLAD
@@ -82,7 +82,7 @@ Each one can be checked in Lens Studio's preview.
 - Figures: one simple low-poly body (capsule torso plus sphere head), no faces, rim-lit outline `#BFEFFF` with fill alpha at most 0.15, heads brighter `#E6F8FF` so counting heads is easy. Nearer figures slightly brighter, farther ones fade a little. Gentle idle sway (±1 cm, 3 to 5 s period, random phase).
 - Level colours: calm `#6CFFC4` (1 to 2 per m²), rising `#FFC857` (3 to 4), danger `#FF4D6D` (5 to 6). Text white `#FFFFFF`; meaning and source lines `#CFE8FF`. Card body is at most a faint white frosted edge (6 to 10 % white), never a dark plate. Colour changes animate over 400 ms.
 - Type at about 100 cm: density number about 7 cm cap height, bold; meaning line about 2.4 cm, at most 60 characters; source line about 1.4 cm.
-- Every on-screen number shows its source line exactly as in `LEVELS` and `devpost/PLAN.md` section 9. Don't invent figures.
+- Every on-screen number shows its source line exactly as in `LEVELS` and `docs/project-plan.md` section 9. Don't invent figures.
 - Commit to git after each working step.
 
 ## After the build: judge it

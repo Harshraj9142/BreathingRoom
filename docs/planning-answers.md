@@ -52,4 +52,4 @@ Pinch only, on big buttons: More people, Fewer, Test my eye, Safe, Rising, Dange
   - level colours calm #6CFFC4, rising #FFC857, danger #FF4D6D
   - white text, no dark plates
   - new figures fade in from far to near over about 0.9 s
-- Every on-screen number has its source line, exactly as in `devpost/PLAN.md`.
+- Every on-screen number has its source line, exactly as in `docs/project-plan.md`.

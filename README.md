@@ -14,7 +14,7 @@ square metre, then **trains your eye** to judge crowd density from the outside.
 [![LEAF tests](https://img.shields.io/badge/LEAF%20tests-5%20of%205%20pass-2EA44F?style=flat-square)](Assets/Tests)
 [![Learn AR with SPECS](https://img.shields.io/badge/Devpost-Learn%20AR%20with%20SPECS-003E54?style=flat-square&logo=devpost&logoColor=white)](https://devpost.com/)
 
-<img src="devpost/captures/feel-6-per-m2.png" alt="Standing inside a crowd at 6 people per square metre; the level card reads 6 per m² in red" width="640">
+<img src="docs/screenshots/feel-6-per-m2.webp" alt="Standing inside a crowd at 6 people per square metre; the level card reads 6 per m² in red" width="640">
 
 **[Demo video](#demo-video)** · **[Try it](#try-it-in-3-minutes)** · **[What you see](#what-you-see)** ·
 **[How it works](#how-it-works)** · **[Tests](#tests)** · **[Sources](#where-every-number-comes-from)**
@@ -148,21 +148,21 @@ _Link added at submission._
 
 | Intro | Feel mode at 6 per m² |
 |:---:|:---:|
-| <img src="devpost/captures/intro.png" alt="Intro card over an empty room with a Begin button" width="400"> | <img src="devpost/captures/feel-6-per-m2.png" alt="Level card at 6 per m², red, with the line Jammed so tight you can no longer choose where you go" width="400"> |
+| <img src="docs/screenshots/intro.webp" alt="Intro card over an empty room with a Begin button" width="400"> | <img src="docs/screenshots/feel-6-per-m2.webp" alt="Level card at 6 per m², red, with the line Jammed so tight you can no longer choose where you go" width="400"> |
 | An empty room and one rule: stay put. | The card turns red. Each person's breathing room is down to 0.17 m². |
 
 | Reach out | The question |
 |:---:|:---:|
-| <img src="devpost/captures/touch-6-per-m2.png" alt="A hand reaching into the crowd at 6 per m²; the two people it passes through light up" width="400"> | <img src="devpost/captures/eye-test-round-1.png" alt="Eye test round 1 of 5: How dense is the crowd ahead? with Safe, Rising and Danger buttons" width="400"> |
+| <img src="docs/screenshots/touch-6-per-m2.webp" alt="A hand reaching into the crowd at 6 per m²; the two people it passes through light up" width="400"> | <img src="docs/screenshots/eye-test-round-1.webp" alt="Eye test round 1 of 5: How dense is the crowd ahead? with Safe, Rising and Danger buttons" width="400"> |
 | At 6 per m², an arm stretched to the second row goes through the person in front, so two people light up. | A crowd stands 3 m ahead. Safe (up to 2), Rising (3 to 4) or Danger (5 or more)? |
 
 | The count | The verdict |
 |:---:|:---:|
-| <img src="devpost/captures/eye-test-count.png" alt="Eye-test reveal: four heads in one square metre lit and numbered 1 to 4" width="400"> | <img src="devpost/captures/eye-test-verdict.png" alt="Verdict card: Not quite. That was 5 per m²: Danger." width="400"> |
+| <img src="docs/screenshots/eye-test-count.webp" alt="Eye-test reveal: four heads in one square metre lit and numbered 1 to 4" width="400"> | <img src="docs/screenshots/eye-test-verdict.webp" alt="Verdict card: Not quite. That was 5 per m²: Danger." width="400"> |
 | One square metre lights up and its heads are numbered: 1, 2, 3, 4. | A wrong answer shows the real density, so you see how far off you were. |
 
 <div align="center">
-<img src="devpost/captures/summary.png" alt="Summary card with the score, one chip per round, the best score and the rule Above 4 per m²: stop people coming in" width="480">
+<img src="docs/screenshots/summary.webp" alt="Summary card with the score, one chip per round, the best score and the rule Above 4 per m²: stop people coming in" width="480">
 <br><sub>Summary: score, one chip per round, best score on this device, and the rule to take home.</sub>
 </div>
 
@@ -415,7 +415,7 @@ server** and **CLAD** (Claude Code with the `ls-clad` plugin).
 
 ```mermaid
 flowchart LR
-    A["My answers<br/>devpost/plan-lens-answers.md"] -->|plan-lens| B["Design brief<br/>devpost/design-brief.md<br/>with 5 done criteria"]
+    A["My answers<br/>docs/planning-answers.md"] -->|plan-lens| B["Design brief<br/>devpost/design-brief.md<br/>with 5 done criteria"]
     B -->|CLAD via the<br/>Lens Studio MCP server| C["Scene · scripts<br/>UI · LEAF tests"]
     C --> D
 
@@ -433,7 +433,7 @@ flowchart LR
 
 1. **Plan.** `plan-lens` turned my answers into a design brief: the experience, the levels, a UI system
    for an additive display, and five testable done criteria. The full plan, including the UI palette
-   and the sources, is in [`devpost/PLAN.md`](devpost/PLAN.md).
+   and the sources, is in [`docs/project-plan.md`](docs/project-plan.md).
 2. **Build.** CLAD built the first version from the brief through the Lens Studio MCP server: scene,
    scripts, UI and LEAF tests.
 3. **Iterate.** Each later pass (the people built in code, the push, the intro, the review chips, the
@@ -497,11 +497,12 @@ BreathingRoom/
 ├── Packages/                   UIKit, InteractionKit, Motion, Icons, LEAF (+ Bitmoji 3D for LEAF)
 ├── tests/                      Node tests for the pure modules (npm test)
 ├── tools/heartbeat.py          heartbeat synthesiser
+├── docs/
+│   ├── project-plan.md         full plan: UI system, done criteria, sources
+│   ├── planning-answers.md     answers given to plan-lens
+│   └── screenshots/            Lens captures used in this README
 └── devpost/
-    ├── PLAN.md                 full plan: UI system, done criteria, sources
-    ├── plan-lens-answers.md    answers given to plan-lens
-    ├── design-brief.md         the design brief the Lens was built from
-    └── captures/               screenshots used in this README
+    └── design-brief.md         the design brief the Lens was built from
 ```
 
 ---
