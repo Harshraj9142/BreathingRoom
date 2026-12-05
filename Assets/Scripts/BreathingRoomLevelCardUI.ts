@@ -348,7 +348,11 @@ export class BreathingRoomLevelCardUI extends BaseScriptComponent {
   private applyFeelButtons(): void {
     const ui = this.ui
     if (!ui) return
-    setItemShown(ui.fewer.item, this.canFewer)
+    // Fewer always holds its slot (dimmed and inert at 1 per m²), so More people never
+    // slides sideways under the hand when Fewer becomes available. Shown first, so the
+    // Element is enabled when its state changes.
+    setItemShown(ui.fewer.item, true)
+    ui.fewer.button.inactive = !this.canFewer
     setItemShown(ui.more.item, this.canMore)
     setItemShown(ui.testEye.item, !this.canMore && this.canTestEye)
   }

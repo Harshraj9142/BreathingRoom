@@ -28,7 +28,9 @@
 //     UIKit 4.0 defaults it to Disabled (opaque): a 6 % plate then paints solid white.
 //     The panel backing also turns depthWrite off, so it never hides what is behind it.
 //   * Buttons debounce onTriggerUp (PRESS_DEBOUNCE_SEC): two interactors (far-field ray
-//     + direct pinch) can each end one press, which must count as one press.
+//     + direct pinch) can each end one press, which must count as one press. A press
+//     that starts just after a button appeared under the hand (REVEAL_ARM_SEC) or just
+//     after an accepted press (REPEAT_GAP_SEC) is dropped too.
 //   * Raw Component.Text is used for every named, coloured or live text
 //     (LEAF reads Component.Text by SceneObject name). Its size comes from
 //     StudioLib.d.ts: in world space the em square in cm is size / 43.886.
@@ -175,6 +177,7 @@ export function setItemShown(item: FlexItem | null, shown: boolean): void {
   const so = item.sceneObject
   const layout = layoutOf(so.getParent())
   if (shown) {
+    if (!so.enabled) markRevealed()
     so.enabled = true
     if (layout) layout.addItems([item])
   } else {
@@ -431,6 +434,46 @@ function acceptPress(): boolean {
   return true
 }
 
+/**
+ * A press that STARTS within this many seconds after any laid-out item was revealed is
+ * dropped. Next and Rising share the middle of the answer strip, and Test my eye takes
+ * More people's slot, so pressing one reveals the other under the same hand. Logged in
+ * preview (5 Dec): the same interactor began a press on the fresh button ~70 ms after the
+ * accepted release and ended it ~270 ms after, so PRESS_DEBOUNCE_SEC alone missed it
+ * whenever a frame ran late, and a round answered itself. A person needs longer than
+ * this to see a new button and pinch it.
+ */
+export const REVEAL_ARM_SEC = 0.5
+
+let lastRevealSec = -1
+
+/** Record that something new just appeared (setItemShown calls this on hidden -> shown). */
+export function markRevealed(): void {
+  lastRevealSec = getTime()
+}
+
+/**
+ * A press that STARTS within this many seconds after the last accepted press is dropped.
+ * Logged in preview (5 Dec): after a release the hand produced one more short press
+ * (~35 ms long) up to ~0.6 s later, on whatever button was then under it. Every press
+ * here starts an animation of 0.4 s or more, so a deliberate second pinch comes later.
+ */
+export const REPEAT_GAP_SEC = 0.75
+
+/** True when `since` is unset, the lens clock restarted (dt < 0), or `gap` seconds have passed. */
+function quietFor(since: number, gap: number, now: number): boolean {
+  if (since < 0) return true
+  const dt = now - since
+  return dt < 0 || dt >= gap
+}
+
+function pressStartReason(): string | null {
+  const now = getTime()
+  if (!quietFor(lastRevealSec, REVEAL_ARM_SEC, now)) return "just revealed"
+  if (!quietFor(lastAcceptedPressSec, REPEAT_GAP_SEC, now)) return "too soon after the last press"
+  return null
+}
+
 export interface ButtonCellOpts extends ItemOpts {
   label: string
   icon?: Texture | null
@@ -456,8 +499,8 @@ export interface ButtonCell {
  * A UIKit Button on its own named SceneObject (the Interactable lives on that
  * object, so LEAF finds it by name). Order: setVariant -> setIsToggleable ->
  * size -> initialize() -> onTriggerUp wiring -> companion ElementContent.
- * Hover/press highlight comes from the System 3.0 style. opts.onPress runs only if
- * no button press was accepted in the last PRESS_DEBOUNCE_SEC (getTime(), seconds).
+ * Hover/press highlight comes from the System 3.0 style. opts.onPress runs only for a
+ * press that passes the three shared guards above (getTime(), seconds).
  */
 export function addButtonCell(parent: SceneObject, name: string, opts: ButtonCellOpts): ButtonCell {
   const so = makeChild(parent, name)
@@ -466,8 +509,20 @@ export function addButtonCell(parent: SceneObject, name: string, opts: ButtonCel
   if (opts.toggleable) button.setIsToggleable(true)
   button.size = new vec3(opts.widthCm, opts.heightCm, 1)
   button.initialize()
+  // UIKit ends a press on the element that reported its onTriggerDown, so judging the
+  // press where it starts (REVEAL_ARM_SEC, REPEAT_GAP_SEC) and again where it ends
+  // (PRESS_DEBOUNCE_SEC) covers every way one pinch was seen to land twice.
+  let dropReason: string | null = null
+  button.onTriggerDown.add(() => {
+    dropReason = pressStartReason()
+  })
   button.onTriggerUp.add(() => {
-    if (!acceptPress()) return
+    const reason = dropReason !== null ? dropReason : acceptPress() ? null : "second release of one pinch"
+    dropReason = null
+    if (reason !== null) {
+      print("BreathingRoom: ignored a press on " + name + " (" + reason + ")")
+      return
+    }
     opts.onPress()
   })
 
