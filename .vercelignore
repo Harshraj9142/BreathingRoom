@@ -1,0 +1,13 @@
+# Vercel builds only the website in web/. It needs web/, the shared Lens scripts in
+# Assets/Scripts, the sounds in Assets/GeneratedSFX and the screenshots in docs/screenshots.
+Packages
+Assets/Render
+Assets/Icons
+Assets/Materials
+Assets/Tests
+Assets/Scene.scene
+Assets/Scene.scene.meta
+tests
+tools
+web/node_modules
+web/dist

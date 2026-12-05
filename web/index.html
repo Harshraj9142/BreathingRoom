@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Breathing Room · See a dangerous crowd before you're inside one</title>
+    <meta name="description" content="Stand inside a life-size crowd at 1, 2, 4 and 6 people per square metre, then train your eye to spot a dangerous crowd from the outside. A Snap Spectacles Lens, with a browser version you can try right here." />
+    <meta name="theme-color" content="#060A14" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="canonical" href="%SITE_URL%/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="%SITE_URL%/" />
+    <meta property="og:title" content="Breathing Room" />
+    <meta property="og:description" content="See a dangerous crowd before you're inside one. Stand inside a life-size crowd, then train your eye." />
+    <meta property="og:image" content="%SITE_URL%/og.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Breathing Room" />
+    <meta name="twitter:description" content="See a dangerous crowd before you're inside one." />
+    <meta name="twitter:image" content="%SITE_URL%/og.jpg" />
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+
+    <header class="nav" id="nav">
+      <a class="brand" href="#top" aria-label="Breathing Room, back to top">
+        <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="3" y="3" width="26" height="26" rx="7" fill="none" stroke="currentColor" stroke-width="2.2"/><circle cx="11" cy="11" r="2.6"/><circle cx="21" cy="11" r="2.6"/><circle cx="11" cy="21" r="2.6"/><circle cx="21" cy="21" r="2.6" class="hot"/></svg>
+        <span>Breathing Room</span>
+      </a>
+      <nav aria-label="Sections">
+        <button class="menu" aria-expanded="false" aria-controls="nav-links"><span></span><span></span><span class="sr">Menu</span></button>
+        <ul id="nav-links">
+          <li><a href="#experience">Try it</a></li>
+          <li><a href="#levels">The numbers</a></li>
+          <li><a href="#lens">The Lens</a></li>
+          <li><a href="#built">How it's built</a></li>
+          <li><a href="#sources">Sources</a></li>
+          <li><a class="btn glass small" data-github href="#" target="_blank" rel="noopener">GitHub</a></li>
+        </ul>
+      </nav>
+    </header>
+
+    <main id="main">
+      <!-- Hero -->
+      <section class="hero" id="top">
+        <div class="hero-copy">
+          <p class="eyebrow">A Snap Spectacles Lens · Learn AR with SPECS</p>
+          <h1>See a dangerous crowd <em>before</em> you're inside one.</h1>
+          <p class="lead">
+            Crowd-safety experts measure danger in <strong>people per square metre</strong>. But you can't feel
+            a number. Breathing Room puts you inside a life-size crowd at 1, 2, 4 and 6 per m², then trains
+            your eye to read a crowd from the outside.
+          </p>
+          <div class="cta">
+            <a class="btn primary" href="#experience">Step into the crowd</a>
+            <a class="btn glass" data-github href="#" target="_blank" rel="noopener">View the code</a>
+          </div>
+          <ul class="stats" aria-label="Key numbers">
+            <li><b>6</b><span>people per m²: jammed</span></li>
+            <li><b>0.17</b><span>m² of floor each</span></li>
+            <li><b>25 cm</b><span>nobody ever closer to your eyes</span></li>
+            <li><b>5</b><span>rounds to train your eye</span></li>
+          </ul>
+        </div>
+        <figure class="hero-shot">
+          <div class="frame"><img id="hero-img" alt="Inside the Lens: standing in a crowd at 6 people per square metre. The level card reads 6 per m² in red: Jammed so tight you can no longer choose where you go." width="1400" height="1400" /></div>
+          <figcaption>Captured in Lens Studio's Spectacles preview at 6 per m².</figcaption>
+        </figure>
+      </section>
+
+      <!-- Why -->
+      <section class="why" aria-labelledby="why-title">
+        <div class="why-grid">
+          <div>
+            <p class="eyebrow">Why it matters</p>
+            <h2 id="why-title">From inside, a busy crowd and a dangerous one look the same.</h2>
+          </div>
+          <div class="why-text">
+            <p>
+              Think of a festival night: a mela, a concert, a stadium exit, a station platform at rush hour.
+              People keep coming in. At first there is room to move. Then, slowly, there isn't.
+            </p>
+            <p>
+              Breathing Room does two things. <strong>Feel it:</strong> you stand still while the crowd fills in
+              around you, level by level, until there is nowhere to step. <strong>Read it:</strong> you judge crowds
+              from 3 m away, and learn the one trick that works: <em>count the heads in one square metre.</em>
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Experience -->
+      <section class="experience" id="experience" aria-labelledby="exp-title">
+        <div class="section-head">
+          <p class="eyebrow">Try it in your browser</p>
+          <h2 id="exp-title">Stay put. The crowd comes to you.</h2>
+          <p>
+            This is the Lens's own crowd: the same layout maths, the same faceless people and the same eye
+            test, running in your browser. Drag to look around. Point at someone, or tap them on a phone, to reach out.
+          </p>
+        </div>
+
+        <div class="stage" id="stage" data-mode="intro">
+          <canvas id="crowd" tabindex="0" aria-label="A life-size virtual crowd around you. Drag or use the arrow keys to look around."></canvas>
+          <div class="labels" id="labels" aria-hidden="true"></div>
+
+          <div class="hud">
+            <span class="pill" id="mode-pill">Intro</span>
+            <div class="hud-actions">
+              <button class="btn glass small icon" id="sound" aria-pressed="false" title="Sound: the crowd murmur and a heartbeat">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+                <span>Sound off</span>
+              </button>
+              <button class="btn glass small icon" id="fullscreen" title="Full screen">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                <span class="sr">Full screen</span>
+              </button>
+            </div>
+          </div>
+
+          <figure class="minimap">
+            <canvas id="minimap" aria-label="Plan view of the crowd from above"></canvas>
+            <figcaption>From above · 1 m grid</figcaption>
+          </figure>
+
+          <div class="card glass-panel" id="card" aria-live="polite"></div>
+
+          <p class="hint" aria-hidden="true">Drag to look around · Point at someone to reach out</p>
+          <div class="fallback">
+            <p>Your browser can't show the 3D crowd (WebGL is off). The pictures below are from the Lens itself.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Levels -->
+      <section class="levels" id="levels" aria-labelledby="levels-title">
+        <div class="section-head">
+          <p class="eyebrow">What the numbers mean</p>
+          <h2 id="levels-title">Four levels. One square metre.</h2>
+          <p>
+            Each square below is one square metre, with people placed exactly as the Lens places them. Your
+            <strong>breathing room</strong> is the floor space each person gets.
+          </p>
+        </div>
+        <div class="level-grid" id="level-grid"></div>
+        <div class="read">
+          <div>
+            <p class="eyebrow">How to read a crowd</p>
+            <h3>Count the heads in one square metre.</h3>
+            <p>That's the whole trick. The eye test lights one square metre and counts its heads with you, one by one.</p>
+          </div>
+          <ul class="bands">
+            <li style="--tone: var(--calm)"><b>Safe</b><span>up to 2 per m²</span></li>
+            <li style="--tone: var(--rising)"><b>Rising</b><span>3 to 4 per m²</span></li>
+            <li style="--tone: var(--danger)"><b>Danger</b><span>5 or more per m²</span></li>
+          </ul>
+        </div>
+        <p class="rule-banner">Above 4 per m²: <strong>stop people coming in.</strong></p>
+      </section>
+
+      <!-- Lens gallery -->
+      <section class="lens" id="lens" aria-labelledby="lens-title">
+        <div class="section-head">
+          <p class="eyebrow">On Snap Spectacles</p>
+          <h2 id="lens-title">Inside the Lens</h2>
+          <p>Real captures from Lens Studio's Spectacles preview. On the glasses, the crowd stands around you at real size.</p>
+        </div>
+        <div class="gallery" id="gallery"></div>
+      </section>
+
+      <!-- Video -->
+      <section class="video" id="video" hidden aria-labelledby="video-title">
+        <div class="section-head">
+          <p class="eyebrow">Demo</p>
+          <h2 id="video-title">See it in under three minutes</h2>
+        </div>
+        <div class="video-frame" id="video-frame"></div>
+      </section>
+
+      <!-- Built -->
+      <section class="built" id="built" aria-labelledby="built-title">
+        <div class="section-head">
+          <p class="eyebrow">How it's built</p>
+          <h2 id="built-title">One codebase. Two places.</h2>
+          <p>
+            The crowd maths is plain TypeScript with no Lens Studio imports. The Lens runs it on Spectacles,
+            and this site imports the very same files, so what you just tried is what the tests check.
+          </p>
+        </div>
+        <div class="flow-diagram" aria-label="Shared modules feed both the Lens and this website">
+          <div class="node shared">
+            <h4>Assets/Scripts</h4>
+            <ul>
+              <li><code>CrowdLayout</code> exact density per 1 m cell</li>
+              <li><code>BreathingRoomGeometry</code> the 25 cm clearance</li>
+              <li><code>BreathingRoomCrowdMotion</code> step-in, sway, the push</li>
+              <li><code>BreathingRoomFigureMesh</code> 16 faceless looks</li>
+              <li><code>BreathingRoomState</code> the flow and every line of text</li>
+            </ul>
+          </div>
+          <div class="arrows" aria-hidden="true"><span></span><span></span></div>
+          <div class="targets">
+            <div class="node"><h4>The Lens</h4><p>Lens Studio 5.25.1 · UIKit · InteractionKit · Snap Spectacles</p></div>
+            <div class="node"><h4>This website</h4><p>three.js · Vite · Web Audio · deployed on Vercel</p></div>
+          </div>
+        </div>
+        <ul class="facts">
+          <li><b>54</b><span>Node tests check the maths: layout counts, clearance, the lean limit, the mesh budget, every on-screen string.</span></li>
+          <li><b>5 / 5</b><span>LEAF tests press the real buttons in the Lens and measure the live scene.</span></li>
+          <li><b>~215</b><span>people at 6 per m² on Spectacles, built in code with three levels of detail.</span></li>
+          <li><b>28.7 cm</b><span>the closest anyone ever came to the eyes in testing, even mid-push. The floor is 25 cm.</span></li>
+        </ul>
+        <div class="process">
+          <h3>Planned, built and tested in one loop</h3>
+          <ol>
+            <li><b>Plan.</b> <code>plan-lens</code> turned my answers into a design brief with five testable done criteria.</li>
+            <li><b>Build.</b> CLAD built the first version from the brief through the Lens Studio MCP server: scene, scripts, UI and LEAF tests.</li>
+            <li><b>Iterate.</b> Every change after that ran one loop: recompile, run the preview, pinch the buttons, capture the screen, fix. Both test suites stayed green.</li>
+          </ol>
+        </div>
+      </section>
+
+      <!-- Safety -->
+      <section class="safety" aria-labelledby="safety-title">
+        <div class="section-head">
+          <p class="eyebrow">Privacy and safety</p>
+          <h2 id="safety-title">The crowd is virtual. Nobody in it is anyone.</h2>
+        </div>
+        <ul class="safety-grid">
+          <li><b>No real people</b><span>The Lens never uses the camera to sense, count, recognise or record real people.</span></li>
+          <li><b>Faceless on purpose</b><span>Sixteen looks, different heights, clothes and skin tones, but nobody in particular.</span></li>
+          <li><b>Nothing about you is stored</b><span>Only your best eye-test score, on your own device.</span></li>
+          <li><b>Sober by design</b><span>No disaster images, no victims. Every number on screen carries its source.</span></li>
+        </ul>
+      </section>
+
+      <!-- Sources -->
+      <section class="sources" id="sources" aria-labelledby="sources-title">
+        <div class="section-head">
+          <p class="eyebrow">Where every number comes from</p>
+          <h2 id="sources-title">One source, throughout.</h2>
+          <p>
+            All thresholds come from crowd scientist <strong>G. Keith Still</strong>. Other researchers draw the
+            lines a little differently; this project uses one source so the numbers always agree.
+          </p>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th scope="col">On screen</th><th scope="col">Source</th></tr></thead>
+            <tbody>
+              <tr><td>2 per m²: "Busy. Events are typically assessed at 2 per m²."</td><td><a href="https://gkstill.com/Support/crowd-density/CrowdDensity-1.html" target="_blank" rel="noopener">G. Keith Still, Static crowd density (UK event guidance)</a></td></tr>
+              <tr><td>4 per m²: "Above 4 per m²: significant risk of crushes and falls."</td><td><a href="https://gkstill.com/CV/PhD/Chapter2.html" target="_blank" rel="noopener">G. Keith Still, PhD chapter 2 (2011 update)</a></td></tr>
+              <tr><td>6 per m²: "Jammed so tight you can no longer choose where you go."</td><td><a href="https://interactive.guim.co.uk/uploader/embed/2015/10/hajj_risk-zip/giv-31114SO37WRcmf93V/" target="_blank" rel="noopener">Guardian graphic "Risk of accidents in a moving crowd"</a>, credited to Keith Still and the Fire Safety Engineering Group, University of Greenwich</td></tr>
+              <tr><td>The push: "Packed this tight, one slight push moves everyone."</td><td><a href="https://www.npr.org/2021/11/10/1054428087/after-astroworld-a-crowd-scientist-explains-the-deadly-dynamics-of-crowd-surges" target="_blank" rel="noopener">G. Keith Still interviewed by NPR, 10 Nov 2021</a></td></tr>
+              <tr><td>Eye-test bands: Safe up to 2, Rising 3 to 4, Danger 5 or more</td><td><a href="https://gkstill.com/Support/crowd-density/CrowdDensity-1.html" target="_blank" rel="noopener">G. Keith Still: 5 per m² "should be the UPPER limit for standing/viewing spaces"</a></td></tr>
+              <tr><td>The rule: "Above 4 per m²: stop people coming in."</td><td>G. Keith Still, as above</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <div>
+        <p class="brand-line">Breathing Room</p>
+        <p>Next time the crowd keeps coming, you'll know what six looks like, before you're inside it.</p>
+      </div>
+      <div class="footer-links">
+        <a data-github href="#" target="_blank" rel="noopener">Source on GitHub</a>
+        <span>Built for Learn AR with SPECS · Numbers from G. Keith Still</span>
+      </div>
+    </footer>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

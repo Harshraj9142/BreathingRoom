@@ -45,3 +45,6 @@ Plugins/
 # VirtualScene dump and the local sound generator scripts (they point at a local CLAD install)
 .virtual-scene.json
 tempAssetGen/
+# Website build output and the Vercel CLI's local link
+web/dist/
+.vercel/
