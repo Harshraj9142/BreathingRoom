@@ -25,11 +25,16 @@
   VersionPrerelease: ""
   UpdateOrder: 0
   RunInEditor: false
-  ComponentUid: 00000000-0000-0000-0000-000000000000
+  ComponentUid: d16ea09f-27a3-4a43-80cc-69b2cf337306
   ExportUid: 00000000-0000-0000-0000-000000000000
   PackagePolicy: CanBeUnpacked
   ScriptInputsHidden:
-    {}
+    audio: false
+    crowd: false
+    crowdAheadCm: false
+    crowdSizeCm: false
+    floor: false
+    headIntervalMs: false
   ScriptTypesHidden:
     {}
   ReadMe: !<reference> 00000000-0000-0000-0000-000000000000
@@ -39,10 +44,19 @@
   Attachments:
     []
   DefaultScriptInputs:
-    -
-      {}
+    - crowd: !<MappingBased.AssignableType_1> 00000000-0000-0000-0000-000000000000
+      floor: !<MappingBased.AssignableType_2> 00000000-0000-0000-0000-000000000000
+      audio: !<MappingBased.AssignableType_3> 00000000-0000-0000-0000-000000000000
+      headIntervalMs: !<float> 350.000000
+      crowdAheadCm: !<float> 300.000000
+      crowdSizeCm: !<float> 300.000000
   ScriptTypes:
     -
       {}
   InputLines:
-    []
+    - "// @input AssignableType_1 crowd {\"hint\":\"Crowd controller on CrowdFigures: shows the round's crowd and lights heads\"}"
+    - '// @input AssignableType_2 floor {"hint":"Floor guides on FloorGuides: barrier line, highlight square, count square"}'
+    - '// @input AssignableType_3 audio {"hint":"Audio controller on BreathingRoomAudio: plays the head tick"}'
+    - '// @input float headIntervalMs = 350 {"hint":"Milliseconds between heads lighting during the reveal", "widget":"slider", "min":150, "max":800, "step":10}'
+    - '// @input float crowdAheadCm = 300 {"hint":"Distance from the user to the near edge of the eye-test crowd (cm)", "widget":"slider", "min":200, "max":500, "step":10}'
+    - '// @input float crowdSizeCm = 300 {"hint":"Width and depth of the square eye-test crowd (cm)", "widget":"slider", "min":200, "max":400, "step":100}'

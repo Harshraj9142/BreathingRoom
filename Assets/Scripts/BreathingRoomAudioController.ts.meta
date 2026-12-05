@@ -25,11 +25,21 @@
   VersionPrerelease: ""
   UpdateOrder: 0
   RunInEditor: false
-  ComponentUid: 00000000-0000-0000-0000-000000000000
+  ComponentUid: e34691b4-fb3c-4dcf-b435-25d6e1adfe61
   ExportUid: 00000000-0000-0000-0000-000000000000
   PackagePolicy: CanBeUnpacked
   ScriptInputsHidden:
-    {}
+    eyeTestMurmur: false
+    murmurAt1: false
+    murmurAt2: false
+    murmurAt4: false
+    murmurAt6: false
+    murmurTrack: false
+    rightTrack: false
+    sfxVolume: false
+    spatialMurmur: false
+    tickTrack: false
+    wrongTrack: false
   ScriptTypesHidden:
     {}
   ReadMe: !<reference> 00000000-0000-0000-0000-000000000000
@@ -39,10 +49,29 @@
   Attachments:
     []
   DefaultScriptInputs:
-    -
-      {}
+    - murmurTrack: !<reference.AudioTrackAsset> 00000000-0000-0000-0000-000000000000
+      tickTrack: !<reference.AudioTrackAsset> 00000000-0000-0000-0000-000000000000
+      rightTrack: !<reference.AudioTrackAsset> 00000000-0000-0000-0000-000000000000
+      wrongTrack: !<reference.AudioTrackAsset> 00000000-0000-0000-0000-000000000000
+      murmurAt1: 0.100000
+      murmurAt2: 0.250000
+      murmurAt4: 0.550000
+      murmurAt6: 0.850000
+      eyeTestMurmur: 0.200000
+      sfxVolume: 0.800000
+      spatialMurmur: true
   ScriptTypes:
     -
       {}
   InputLines:
-    []
+    - '// @input Asset.AudioTrackAsset murmurTrack {"hint":"Seamless mono crowd-murmur loop. Falls back to GeneratedSFX/CrowdMurmurLoop.wav."}'
+    - '// @input Asset.AudioTrackAsset tickTrack {"hint":"Soft tick per lit head. Falls back to GeneratedSFX/HeadTick.wav."}'
+    - '// @input Asset.AudioTrackAsset rightTrack {"hint":"Light chime for a right answer. Falls back to GeneratedSFX/RightChime.wav."}'
+    - '// @input Asset.AudioTrackAsset wrongTrack {"hint":"Low tone for a wrong answer. Falls back to GeneratedSFX/WrongTone.wav."}'
+    - '// @input float murmurAt1 = 0.1 {"widget":"slider", "min":0, "max":1, "step":0.05}'
+    - '// @input float murmurAt2 = 0.25 {"widget":"slider", "min":0, "max":1, "step":0.05}'
+    - '// @input float murmurAt4 = 0.55 {"widget":"slider", "min":0, "max":1, "step":0.05}'
+    - '// @input float murmurAt6 = 0.85 {"widget":"slider", "min":0, "max":1, "step":0.05}'
+    - '// @input float eyeTestMurmur = 0.2 {"widget":"slider", "min":0, "max":1, "step":0.05}'
+    - '// @input float sfxVolume = 0.8 {"widget":"slider", "min":0, "max":1, "step":0.05}'
+    - '// @input bool spatialMurmur = true {"hint":"3D murmur emitters around the user. Needs an Audio Listener on the camera (BreathingRoomMain adds one). Turn off if the murmur is silent."}'

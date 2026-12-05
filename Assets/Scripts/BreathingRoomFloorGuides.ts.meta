@@ -25,11 +25,15 @@
   VersionPrerelease: ""
   UpdateOrder: 0
   RunInEditor: false
-  ComponentUid: 00000000-0000-0000-0000-000000000000
+  ComponentUid: 4d13fbc2-af8e-4aef-8464-579239a2813c
   ExportUid: 00000000-0000-0000-0000-000000000000
   PackagePolicy: CanBeUnpacked
   ScriptInputsHidden:
-    {}
+    floorMaterial: false
+    glideMs: false
+    lineWidthCm: false
+    ovalAlpha: false
+    tileAlpha: false
   ScriptTypesHidden:
     {}
   ReadMe: !<reference> 00000000-0000-0000-0000-000000000000
@@ -39,10 +43,17 @@
   Attachments:
     []
   DefaultScriptInputs:
-    -
-      {}
+    - floorMaterial: !<reference.Material> 00000000-0000-0000-0000-000000000000
+      lineWidthCm: 1.200000
+      tileAlpha: 0.120000
+      ovalAlpha: 0.250000
+      glideMs: !<float> 400.000000
   ScriptTypes:
     -
       {}
   InputLines:
-    []
+    - '// @input Asset.Material floorMaterial {"hint":"Assets/Materials/BreathingRoomFloorGlow.mat: Unlit, transparent blend, depth write off; colour via mainPass.baseColor"}'
+    - '// @input float lineWidthCm = 1.2 {"widget":"slider", "min":0.5, "max":3, "step":0.1}'
+    - '// @input float tileAlpha = 0.12 {"widget":"slider", "min":0, "max":0.4, "step":0.01}'
+    - '// @input float ovalAlpha = 0.25 {"widget":"slider", "min":0, "max":0.5, "step":0.01}'
+    - '// @input float glideMs = 400 {"widget":"slider", "min":100, "max":1000, "step":50}'

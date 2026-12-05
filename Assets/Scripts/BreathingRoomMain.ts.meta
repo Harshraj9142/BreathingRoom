@@ -29,7 +29,22 @@
   ExportUid: 00000000-0000-0000-0000-000000000000
   PackagePolicy: CanBeUnpacked
   ScriptInputsHidden:
-    {}
+    audio: false
+    calmColor: false
+    cameraObject: false
+    crowd: false
+    dangerColor: false
+    debugColliders: false
+    eyeHeightCm: false
+    eyeTest: false
+    eyeTestAnswers: false
+    floor: false
+    levelCard: false
+    patchSizeM: false
+    risingColor: false
+    roundCount: false
+    stageRoot: false
+    summaryCard: false
   ScriptTypesHidden:
     {}
   ReadMe: !<reference> 00000000-0000-0000-0000-000000000000
@@ -39,10 +54,39 @@
   Attachments:
     []
   DefaultScriptInputs:
-    -
-      {}
+    - eyeHeightCm: !<float> 160.000000
+      patchSizeM: !<float> 6.000000
+      calmColor: !<Vec4> {x: 0.424000, y: 1.000000, z: 0.769000, w: 1.000000}
+      risingColor: !<Vec4> {x: 1.000000, y: 0.784000, z: 0.341000, w: 1.000000}
+      dangerColor: !<Vec4> {x: 1.000000, y: 0.302000, z: 0.427000, w: 1.000000}
+      roundCount: !<float> 5.000000
+      debugColliders: false
+      cameraObject: !<reference.SceneObject> 00000000-0000-0000-0000-000000000000
+      stageRoot: !<reference.SceneObject> 00000000-0000-0000-0000-000000000000
+      crowd: !<MappingBased.AssignableType_1> 00000000-0000-0000-0000-000000000000
+      floor: !<MappingBased.AssignableType_2> 00000000-0000-0000-0000-000000000000
+      audio: !<MappingBased.AssignableType_3> 00000000-0000-0000-0000-000000000000
+      eyeTest: !<MappingBased.AssignableType_4> 00000000-0000-0000-0000-000000000000
+      levelCard: !<MappingBased.AssignableType_5> 00000000-0000-0000-0000-000000000000
+      eyeTestAnswers: !<MappingBased.AssignableType_6> 00000000-0000-0000-0000-000000000000
+      summaryCard: !<MappingBased.AssignableType_7> 00000000-0000-0000-0000-000000000000
   ScriptTypes:
     -
       {}
   InputLines:
-    []
+    - '// @input float eyeHeightCm = 160 {"hint":"Assumed eye height above the floor (cm). No floor sensing: the floor is camera Y minus this.", "widget":"slider", "min":140, "max":185, "step":1}'
+    - '// @input float patchSizeM = 6 {"hint":"Feel-mode crowd patch (m). 6 m is about 215 figures at 6 per m²; use 5 if the preview drops frames.", "widget":"slider", "min":4, "max":6, "step":1}'
+    - '// @input vec4 calmColor = {0.424,1,0.769,1} {"hint":"Calm level colour, 1 to 2 per m² (#6CFFC4)", "widget":"color"}'
+    - '// @input vec4 risingColor = {1,0.784,0.341,1} {"hint":"Rising level colour, 3 to 4 per m² (#FFC857)", "widget":"color"}'
+    - '// @input vec4 dangerColor = {1,0.302,0.427,1} {"hint":"Danger level colour, 5 to 6 per m² (#FF4D6D)", "widget":"color"}'
+    - '// @input float roundCount = 5 {"hint":"Eye-test rounds", "widget":"slider", "min":3, "max":6, "step":1}'
+    - '// @input bool debugColliders {"hint":"Wireframe every collider under the UI roots (takes effect on preview restart)"}'
+    - "// @input SceneObject cameraObject {\"hint\":\"Camera Object (the user's head)\"}"
+    - '// @input SceneObject stageRoot {"hint":"BreathingRoomStage: floor frame, re-posed under the user at start and on Start again"}'
+    - // @input AssignableType_1 crowd
+    - // @input AssignableType_2 floor
+    - // @input AssignableType_3 audio
+    - // @input AssignableType_4 eyeTest
+    - // @input AssignableType_5 levelCard
+    - // @input AssignableType_6 eyeTestAnswers
+    - // @input AssignableType_7 summaryCard

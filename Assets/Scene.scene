@@ -5,6 +5,12 @@
     - !<own> 00000000-0000-0065-0000-000000000064
     - !<own> 0005641c-028d-459a-0000-000000014b4d
     - !<own> f5d74682-203a-4970-81ea-9fa7b88c96bb
+    - !<own> 6e3a9448-5de5-412e-a995-fd4c4e0d2779
+    - !<own> 1d39d8e3-ad57-4d02-b7c9-160e07a5596a
+    - !<own> 97b2263a-6fc1-4216-8f0e-b68dcb23d3c6
+    - !<own> 387548c3-eb69-4893-8548-3f9ab5a4abd6
+    - !<own> 861d2c84-12a8-4f38-bafd-88de2aae6453
+    - !<own> 1525eca0-6da7-4169-826d-d9044cefd407
   layers: !<Layers/267ee9a7-aff2-4f9d-9a49-f71214747d03>
     userLayers:
       - id: 1
@@ -433,6 +439,21 @@
     - !<own> a6af4948-9adc-4052-ae22-db902dd2764e
   Components:
     []
+- !<SceneObject/1525eca0-6da7-4169-826d-d9044cefd407>
+  PrefabRemaps:
+    []
+  Name: EyeTestAnswers
+  Enabled: true
+  Layers: 1
+  LocalTransform: !<TransformEntity>
+    Position: {x: 0.000000, y: -25.000000, z: -80.000000}
+    Rotation: {x: 0.000000, y: 0.000000, z: 0.000000}
+    Scale: {x: 1.000000, y: 1.000000, z: 1.000000}
+    HasSegmentScaleCompensation: false
+  Children:
+    []
+  Components:
+    - !<own> fd00cbee-cfea-432f-b4ea-b53f6d3454d4
 - !<SceneObject/181c239f-175e-4912-94fc-d37a2599b2d6>
   PrefabRemaps:
     []
@@ -441,6 +462,21 @@
   Layers: 1
   LocalTransform: !<TransformEntity>
     Position: {x: 0.000000, y: 2.837150, z: 0.000000}
+    Rotation: {x: 0.000000, y: 0.000000, z: 0.000000}
+    Scale: {x: 1.000000, y: 1.000000, z: 1.000000}
+    HasSegmentScaleCompensation: false
+  Children:
+    []
+  Components:
+    []
+- !<SceneObject/1d39d8e3-ad57-4d02-b7c9-160e07a5596a>
+  PrefabRemaps:
+    []
+  Name: BreathingRoomStage
+  Enabled: true
+  Layers: 1
+  LocalTransform: !<TransformEntity>
+    Position: {x: 0.000000, y: -160.000000, z: 0.000000}
     Rotation: {x: 0.000000, y: 0.000000, z: 0.000000}
     Scale: {x: 1.000000, y: 1.000000, z: 1.000000}
     HasSegmentScaleCompensation: false
@@ -731,6 +767,21 @@
     - !<own> 4051028a-c608-4a97-b3d5-1a3912a7c007
   Components:
     []
+- !<SceneObject/387548c3-eb69-4893-8548-3f9ab5a4abd6>
+  PrefabRemaps:
+    []
+  Name: LevelCard
+  Enabled: true
+  Layers: 1
+  LocalTransform: !<TransformEntity>
+    Position: {x: 0.000000, y: -20.000000, z: -100.000000}
+    Rotation: {x: 0.000000, y: 0.000000, z: 0.000000}
+    Scale: {x: 1.000000, y: 1.000000, z: 1.000000}
+    HasSegmentScaleCompensation: false
+  Children:
+    []
+  Components:
+    - !<own> 50e9fa2c-5464-4f29-b25b-5e9b19242007
 - !<SceneObject/3a794764-c758-4d72-9d89-bf3ed978113f>
   PrefabRemaps:
     []
@@ -881,6 +932,32 @@
     []
   Components:
     - !<own> 5f153ad7-2baa-4fd9-a298-0dcfad86da3b
+- !<ScriptComponent/50e9fa2c-5464-4f29-b25b-5e9b19242007>
+  PrefabRemaps:
+    []
+  Name: BreathingRoomLevelCardUI
+  Enabled: true
+  ScriptAsset: !<reference> 72c58e0e-7604-4c79-b817-ad354ffeee6f
+  ScriptInputsDefault:
+    aheadCm: true
+    belowEyeCm: true
+    meaningHoldSec: true
+    colorTransitionMs: true
+    meaningFadeSec: true
+    pulseSec: true
+  ScriptTypesDefault:
+    {}
+  ScriptInputs:
+    "":
+      aheadCm: !<float> 0.000000
+      belowEyeCm: !<float> 0.000000
+      meaningHoldSec: !<float> 0.000000
+      colorTransitionMs: !<float> 0.000000
+      meaningFadeSec: !<float> 0.000000
+      pulseSec: !<float> 0.000000
+  ScriptTypes:
+    "":
+      {}
 - !<SceneObject/52ecefe4-5642-445a-ad16-52ce818076bc>
   PrefabRemaps:
     []
@@ -1084,6 +1161,21 @@
     HasSegmentScaleCompensation: false
   Children:
     - !<own> 4c195c04-c397-454e-bd08-3485f37d84fe
+  Components:
+    []
+- !<SceneObject/6e3a9448-5de5-412e-a995-fd4c4e0d2779>
+  PrefabRemaps:
+    []
+  Name: BreathingRoom
+  Enabled: true
+  Layers: 1
+  LocalTransform: !<TransformEntity>
+    Position: {x: 0.000000, y: 0.000000, z: 0.000000}
+    Rotation: {x: 0.000000, y: 0.000000, z: 0.000000}
+    Scale: {x: 1.000000, y: 1.000000, z: 1.000000}
+    HasSegmentScaleCompensation: false
+  Children:
+    []
   Components:
     []
 - !<SceneObject/7037a633-4899-4f2e-bc97-2e3f35395687>
@@ -1330,6 +1422,21 @@
     - !<own> 6c1f70d7-86d0-4972-b203-29780f8798e6
   Components:
     []
+- !<SceneObject/861d2c84-12a8-4f38-bafd-88de2aae6453>
+  PrefabRemaps:
+    []
+  Name: SummaryCard
+  Enabled: true
+  Layers: 1
+  LocalTransform: !<TransformEntity>
+    Position: {x: 0.000000, y: -20.000000, z: -100.000000}
+    Rotation: {x: 0.000000, y: 0.000000, z: 0.000000}
+    Scale: {x: 1.000000, y: 1.000000, z: 1.000000}
+    HasSegmentScaleCompensation: false
+  Children:
+    []
+  Components:
+    - !<own> b066805e-95fd-4729-ad59-8d92f6843b46
 - !<ScriptComponent/8729b982-a0ed-49a3-bfd0-400bb465f64f>
   PrefabRemaps:
     []
@@ -1446,6 +1553,21 @@
   Children:
     - !<own> 3661a02d-e367-4cf5-af47-407a191f4ce2
     - !<own> e9454e66-5d09-4a8a-bcd7-dea762326a48
+  Components:
+    []
+- !<SceneObject/97b2263a-6fc1-4216-8f0e-b68dcb23d3c6>
+  PrefabRemaps:
+    []
+  Name: BreathingRoomEyeTest
+  Enabled: true
+  Layers: 1
+  LocalTransform: !<TransformEntity>
+    Position: {x: 0.000000, y: 0.000000, z: 0.000000}
+    Rotation: {x: 0.000000, y: 0.000000, z: 0.000000}
+    Scale: {x: 1.000000, y: 1.000000, z: 1.000000}
+    HasSegmentScaleCompensation: false
+  Children:
+    []
   Components:
     []
 - !<SceneObject/988c408a-99dc-47e6-b7c4-efbf4bf8dc3c>
@@ -1663,6 +1785,24 @@
     - !<own> f6687ab7-52ac-408d-a892-8a9559125450
   Components:
     []
+- !<ScriptComponent/b066805e-95fd-4729-ad59-8d92f6843b46>
+  PrefabRemaps:
+    []
+  Name: BreathingRoomSummaryCardUI
+  Enabled: true
+  ScriptAsset: !<reference> 3967e47e-5113-46c1-a096-a3c517ed8574
+  ScriptInputsDefault:
+    aheadCm: true
+    belowEyeCm: true
+  ScriptTypesDefault:
+    {}
+  ScriptInputs:
+    "":
+      aheadCm: !<float> 100.000000
+      belowEyeCm: !<float> 20.000000
+  ScriptTypes:
+    "":
+      {}
 - !<SceneObject/b22d97e6-4c06-4135-af29-d26adb2b9d86>
   PrefabRemaps:
     []
@@ -2379,6 +2519,24 @@
     - !<own> 2dae2a27-8ce6-466a-8bff-622195c1b3a8
   Components:
     []
+- !<ScriptComponent/fd00cbee-cfea-432f-b4ea-b53f6d3454d4>
+  PrefabRemaps:
+    []
+  Name: BreathingRoomEyeTestAnswersUI
+  Enabled: true
+  ScriptAsset: !<reference> bd744179-d63c-4510-94f5-f3800111a9ac
+  ScriptInputsDefault:
+    aheadCm: true
+    belowEyeCm: true
+  ScriptTypesDefault:
+    {}
+  ScriptInputs:
+    "":
+      aheadCm: !<float> 0.000000
+      belowEyeCm: !<float> 0.000000
+  ScriptTypes:
+    "":
+      {}
 - !<SceneObject/fe93d992-1114-4f1f-8bef-0a0bbd75747d>
   PrefabRemaps:
     []
