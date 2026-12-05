@@ -1,7 +1,8 @@
 // BreathingRoomEyeTestController.ts
 // Owns: each eye-test round's crowd layout (built through CrowdLayout, never hand-placed), the
 // head-count reveal timeline (highlight the middle 1 m square, light its heads one by one with a
-// tick), and the barrier line's visibility during the eye test.
+// tick and a count-along number over each: 1, 2, 3 ...), and the barrier line's visibility during
+// the eye test.
 // @inputs: crowd (BreathingRoomCrowdController), floor (BreathingRoomFloorGuides),
 //   audio (BreathingRoomAudioController), headIntervalMs, crowdAheadCm, crowdSizeCm.
 // Must not: read crowd/floor/audio state (it only commands them), clear the crowd (Main does
@@ -167,7 +168,10 @@ export class BreathingRoomEyeTestController extends BaseScriptComponent {
     while (this.revealing && this.lit < n && elapsedMs >= (this.lit + 1) * interval) {
       const index = this.revealOrder[this.lit];
       const crowd = this.crowdOrNull();
-      if (crowd) crowd.setHeadLit(index, this.revealColor);
+      if (crowd) {
+        crowd.setHeadLit(index, this.revealColor);
+        crowd.setHeadCount(index, String(this.lit + 1), this.revealColor);
+      }
       this.litIndices.push(index);
       const audio = this.audioOrNull();
       if (audio) audio.playTick();
@@ -193,6 +197,7 @@ export class BreathingRoomEyeTestController extends BaseScriptComponent {
     const crowd = this.crowdOrNull();
     if (crowd) {
       for (const index of this.litIndices) crowd.setHeadLit(index, null);
+      crowd.clearHeadCounts();
     }
     this.litIndices = [];
     this.lit = 0;

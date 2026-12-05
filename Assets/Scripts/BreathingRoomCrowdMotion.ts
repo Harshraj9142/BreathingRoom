@@ -3,8 +3,11 @@
  *
  * Owns: fill/leave stagger delays (far-to-near over ~0.9 s; leaving uses the
  *   same delays over the reversed order), fade quantisation, easing, the 10 cm
- *   rise offset, the gentle per-figure sway (+/-1 cm, 3-5 s period), and the
- *   6 per m² crowd wave (a sideways lean bump, held inside each figure's clearance slack).
+ *   rise offset, the step in (people walk the last 40 cm towards you, with two
+ *   footfalls), the gentle per-figure sway (+/-1 cm, 3-5 s period), idle turning
+ *   (a slow drift and now and then a look to one side, less room to turn the denser
+ *   the crowd), and the 6 per m² crowd wave (a sideways lean bump, held inside each
+ *   figure's clearance slack).
  * Pure: no imports, no Lens globals, no decorators, erasable TypeScript only.
  *   Runs in Lens Studio and under `node --test` (Node 22 type stripping).
  * Must not: touch scene objects, read the clock, or use Math.random. Callers
@@ -72,6 +75,65 @@ export function swayCm(timeSec: number, phase01: number, periodSec: number, ampC
   if (!(periodSec > 0) || !(ampCm > 0)) return { dx: 0, dz: 0 };
   const theta = 2 * Math.PI * (timeSec / periodSec + phase01);
   return { dx: ampCm * Math.sin(theta), dz: 0.5 * ampCm * Math.sin(2 * theta) };
+}
+
+// ─── Stepping in and idle turning ───────────────────────────────────────────
+
+/** People walk the last this-many cm to their spot (away from the viewer at first): never closer. */
+export const STEP_IN_CM = 40;
+/** Lift of each of the two footfalls while stepping in, cm. */
+export const STEP_BOB_CM = 1.2;
+
+/** Distance still to walk, cm, along the line away from the viewer: t=0 -> stepCm, t=1 -> 0. */
+export function stepBackCm(t01: number, stepCm: number): number {
+  if (!(stepCm > 0)) return 0;
+  return stepCm * (1 - easeOutCubic(t01));
+}
+
+/** Footfall lift while stepping in: two bumps over t in 0..1, 0 at both ends. */
+export function stepBobCm(t01: number, bobCm: number): number {
+  if (!(bobCm > 0)) return 0;
+  return bobCm * Math.abs(Math.sin(2 * Math.PI * clamp01(t01)));
+}
+
+/** Slow idle drift either way, degrees. */
+export const IDLE_DRIFT_DEG = 3;
+/** One look to the side and back takes this long, seconds. */
+export const GLANCE_SEC = 2.8;
+
+/**
+ * How far someone can turn to look aside, degrees, at a density (people per m²). In a sparse crowd
+ * people look around freely; at 6 per m² there is no room to turn (and the layout's footprints are
+ * checked unturned, so a big turn there could push into a neighbour).
+ */
+export function glanceDegFor(density: number): number {
+  if (!(density > 0)) return 0;
+  if (density <= 1) return 35;
+  if (density <= 2) return 25;
+  if (density <= 4) return 10;
+  return 3;
+}
+
+/**
+ * Idle yaw offset, radians: drift = IDLE_DRIFT_DEG sin(2pi (t / driftSec + phase)), plus one glance
+ * per cycle (18 to 36 s, from the phase): a smooth sin² turn to +/-glanceDeg and back over
+ * GLANCE_SEC. |result| <= IDLE_DRIFT_DEG + glanceDeg. Deterministic in (t, phase).
+ */
+export function idleYawRad(timeSec: number, phase01: number, driftSec: number, glanceDeg: number): number {
+  const toRad = Math.PI / 180;
+  let deg = 0;
+  if (driftSec > 0) deg += IDLE_DRIFT_DEG * Math.sin(2 * Math.PI * (timeSec / driftSec + phase01));
+  if (glanceDeg > 0) {
+    const frac = (v: number): number => v - Math.floor(v);
+    const cycle = 18 + 18 * frac(phase01 * 7.31 + 0.17);
+    const sign = frac(phase01 * 13.7) < 0.5 ? -1 : 1;
+    const local = frac(timeSec / cycle + phase01) * cycle;
+    if (local < GLANCE_SEC) {
+      const s = Math.sin((Math.PI * local) / GLANCE_SEC);
+      deg += sign * glanceDeg * s * s;
+    }
+  }
+  return deg * toRad;
 }
 
 // ─── Crowd wave (6 per m²) ──────────────────────────────────────────────────

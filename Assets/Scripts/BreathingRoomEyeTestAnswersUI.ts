@@ -27,6 +27,9 @@ import {
   FlexJustify,
   IconLayout,
   placeFacingEye,
+  POP_FROM,
+  POP_SEC,
+  popIn,
   positiveOr,
   setItemShown,
   TEXT_SECONDARY,
@@ -341,6 +344,8 @@ export class BreathingRoomEyeTestAnswersUI extends BaseScriptComponent {
 
   private applyVisible(): void {
     if (!this.built || !this.shell) return
+    const turningOn = this.visible && !this.shell.host.enabled
     this.shell.host.enabled = this.visible
+    if (turningOn) popIn(this.shell.host, POP_SEC, POP_FROM)
   }
 }

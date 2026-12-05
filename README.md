@@ -40,16 +40,21 @@ is nowhere to step. Then a five-round eye test asks you to judge a crowd 3 m awa
 | ![Eye-test verdict](devpost/captures/eye-test-verdict.png) | ![Summary card](devpost/captures/summary.png) |
 
 - **Intro.** An empty room, what the Lens does, and one rule: stay put, the crowd comes to you.
-- **Feel mode.** Each pinch fills in people, far to near, so the crowd closes in on you. The card
-  shows the density, what it means and its source, plus a `1 2 4 6` scale with your level lit. The
-  floor square splits into one tile per person, with an oval for the space one standing adult takes.
-  A crowd murmur gets louder with density, so you notice the people behind you.
+- **Feel mode.** Each pinch fills in people, far to near: each one steps in towards you, so the
+  crowd closes in. The card shows the density, what it means and its source, a `1 2 4 6` scale with
+  your level lit, and your breathing room, the floor space each person has, which runs down from
+  1 m² to 0.17 m². The floor square splits into one tile per person, with an oval for the space one
+  standing adult takes. A crowd murmur gets louder with density, so you notice the people behind
+  you.
+- **People who seem alive.** They sway, drift and now and then look aside. At 1 per m² they look
+  around freely; at 6 per m² there is no room left to turn.
 - **6 per m².** The card turns red and pulses once. After a few seconds a sideways push crosses the
   crowd, each person leaning as it passes, and it comes again after every 12-second pause.
 - **Eye test.** You stand behind a line on the floor; a crowd stands 3 m ahead. After you answer,
-  one square metre lights up and its heads light one by one, then the card gives the true density.
-- **Summary.** Score, one chip per round (density, right or missed), your best score, and the rule
-  "Above 4 per m²: stop people coming in."
+  one square metre lights up and its heads light one by one, each with a number over it (1, 2,
+  3 ...), so you see how to count. Then the card gives the true density.
+- **Summary.** Score, one chip per round (density, right or missed, popping in one by one), your
+  best score, and the rule "Above 4 per m²: stop people coming in."
 
 ## Where every number comes from
 
@@ -81,6 +86,10 @@ for example); this Lens uses Still's figures throughout so that the cards agree 
   rim, and a "card window": a person standing between your eyes and the card is cut away where they
   cover it and feathered back in at its edge, so the card stays readable on an additive display
   without a dark backing plate.
+- **Motion** (`BreathingRoomCrowdMotion.ts`): people step in from 40 cm further away (never
+  nearer), with two small footfalls. Idle turning is a slow drift plus an occasional look aside,
+  up to 35° at 1 per m² and 3° at 6 per m². Turning about their own axis never changes anyone's
+  clearance, because the clearance model is round about that axis.
 - **The push at 6 per m²** (`BreathingRoomCrowdMotion.ts`): a smooth bump travels at 140 cm/s; each
   person leans at most 5°, and less if a lean would bring them inside the 25 cm clearance (the lean
   is held to the chord the slack allows).
@@ -91,12 +100,14 @@ for example); this Lens uses Still's figures throughout so that the cards agree 
 
 ## Tests
 
-- `npm test`: 48 Node tests of the pure modules (layout counts, clearance, the lean limit, the mesh
-  budget, winding and footprint, the state machine and every on-screen string).
+- `npm test`: 51 Node tests of the pure modules (layout counts, clearance, the lean limit, the mesh
+  budget, winding and footprint, the step-in and idle-turn motion, the state machine and every
+  on-screen string).
 - LEAF, in Lens Studio's LEAF panel: five scenarios, one per done criterion in
   `devpost/design-brief.md`. They pinch the real buttons and read the live scene: the count square
-  holds the right number at every level, no figure comes inside 25 cm of the eyes (28.5 cm measured
-  at worst, during the push), the eye test lights the right heads, the summary shows every round,
+  holds the right number at every level, no figure comes inside 25 cm of the eyes (28.7 cm measured
+  at worst, during the push), the eye test lights the right heads and numbers them 1 to n, the
+  summary shows every round,
   and Start again leaves no figure behind.
 
 ## How it was made with Claude
@@ -120,8 +131,6 @@ for example); this Lens uses Still's figures throughout so that the cards agree 
   script's `patchSizeM` to 5.
 - Eye height is assumed (160 cm, adjustable); the floor is not sensed. A life-size crowd passes
   through real furniture.
-- Lens Studio's preview clears persistent storage on each reset, so the preview always reports a
-  new best score.
 - On the additive display, dark hair reads as partly see-through, and a head behind the card can
   show above its top edge.
 

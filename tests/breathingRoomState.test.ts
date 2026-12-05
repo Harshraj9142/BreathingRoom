@@ -6,6 +6,8 @@ import type { Answer } from "../Assets/Scripts/CrowdLayout.ts";
 import { LEVELS, correctAnswer, quizRounds } from "../Assets/Scripts/CrowdLayout.ts";
 import {
   INTRO_LINE,
+  spacePerPersonM2,
+  spaceText,
   INTRO_SOURCE,
   BreathingRoomState,
   EYE_PROMPT,
@@ -263,4 +265,11 @@ test("intro line names the first and last level densities and carries a source",
   assert.equal(INTRO_LINE, "Feel a crowd build from 1 to 6 people per m², then test your eye.");
   assert.ok(INTRO_LINE.includes(`${LEVELS[0].density} to ${LEVELS[LEVELS.length - 1].density}`));
   assert.match(INTRO_SOURCE, /^Source: /);
+});
+
+test("breathing room per person: 1 / density m², two decimals", () => {
+  assert.deepEqual(LEVELS.map((l) => spacePerPersonM2(l.density)), [1, 0.5, 0.25, 0.17]);
+  assert.equal(spaceText(spacePerPersonM2(6)), "Breathing room: 0.17 m²");
+  assert.equal(spaceText(1), "Breathing room: 1 m²");
+  assert.equal(spaceText(0.3333), "Breathing room: 0.33 m²");
 });

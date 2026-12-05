@@ -23,7 +23,9 @@
 // and BreathingRoomLevelCardAnimator.ts (colour tweens, pulse, meaning hold/fade).
 
 import Event, {PublicApi} from "InteractionKit.lspkg/Utils/Event"
-import {placeFacingEye, positiveOr, setItemShown, setTextColor, TEXT_PRIMARY, TEXT_SECONDARY, TYPE, withAlpha} from "./UIKitHelpers"
+import {placeFacingEye, POP_FROM, POP_SEC, popIn, positiveOr, setItemShown, setTextColor, TEXT_PRIMARY, TEXT_SECONDARY, tween01, TYPE, withAlpha} from "./UIKitHelpers"
+import type {CancelFunction} from "./UIKitHelpers"
+import {spaceText} from "./BreathingRoomState"
 import {copyColor, LevelCardAnimator, restingBarColor} from "./BreathingRoomLevelCardAnimator"
 import type {CardIcons, CardTree} from "./BreathingRoomLevelCardTree"
 import {
@@ -46,6 +48,8 @@ const DEFAULT_MEANING_FADE_SEC = 0.8
 /** Density scale: the other levels rest dim and regular; the current one is bold in the accent. */
 const SCALE_DIM_ALPHA = 0.6
 const SCALE_REST_WEIGHT = 400
+/** The breathing-room number runs from the old level's value to the new one over this long. */
+const SPACE_TWEEN_SEC = 0.7
 const DEFAULT_PULSE_SEC = 1.2
 
 /**
@@ -135,6 +139,11 @@ export class BreathingRoomLevelCardUI extends BaseScriptComponent {
   /** Density scale: one label per feel level, and which one is current (-1: none). */
   private scaleLabels: string[] = []
   private scaleActive = -1
+  /** Breathing room per person at the current level (m², 0: none) and the value shown now. */
+  private spaceTarget = 0
+  private spaceShown = 0
+  private spaceCancel: CancelFunction | null = null
+  private popCancel: CancelFunction | null = null
 
   private canFewer = false
   private canMore = true
@@ -213,6 +222,7 @@ export class BreathingRoomLevelCardUI extends BaseScriptComponent {
     if (!this.ui) return
     this.renderIntro(true)
     this.applyVisible()
+    this.pop()
   }
 
   /** Feel mode: density number, meaning line, source and the feel buttons. */
@@ -230,12 +240,18 @@ export class BreathingRoomLevelCardUI extends BaseScriptComponent {
 
   /**
    * Feel mode's density scale: one label per level ("1", "2", "4", "6") and the current index,
-   * drawn in the accent. Stored always; applied while feel mode is shown.
+   * drawn in the accent, and the breathing room each person has (m²), which runs from the last
+   * value to this one. Stored always; applied while feel mode is shown.
    */
-  public setDensityScale(labels: string[], activeIndex: number): void {
+  public setDensityScale(labels: string[], activeIndex: number, spaceM2: number): void {
     this.scaleLabels = (labels ?? []).slice(0, SCALE_STEPS)
     this.scaleActive = activeIndex
-    if (this.ui && this.mode === "feel") this.applyScale(true)
+    const from = this.spaceShown
+    this.spaceTarget = spaceM2 > 0 ? spaceM2 : 0
+    if (this.ui && this.mode === "feel") {
+      this.applyScale(true)
+      this.runSpace(from)
+    }
   }
 
   /** Which feel buttons are offered. Stored always; applied while feel mode is shown. */
@@ -279,11 +295,13 @@ export class BreathingRoomLevelCardUI extends BaseScriptComponent {
     this.pushedSource = source ?? ""
     this.pushedHeadline = ""
     this.pushedDetail = ""
+    const wasPrompt = this.mode === "prompt" || this.mode === "verdict"
     this.mode = "prompt"
     this.visible = true
     if (!this.ui) return
     this.renderPrompt()
     this.applyVisible()
+    if (!wasPrompt) this.pop() // into the eye test; later rounds keep the card still
   }
 
   /** Eye-test verdict mode: headline in the accent, detail and source; round unchanged. */
@@ -342,7 +360,17 @@ export class BreathingRoomLevelCardUI extends BaseScriptComponent {
 
   private applyVisible(): void {
     if (!this.ui) return
-    this.ui.shell.host.enabled = this.visible
+    const host = this.ui.shell.host
+    const turningOn = this.visible && !host.enabled
+    host.enabled = this.visible
+    if (turningOn) this.pop()
+  }
+
+  /** The card pops in (scale 0.9 -> 1): on appearing and on entering a new state. */
+  private pop(): void {
+    if (!this.ui) return
+    if (this.popCancel) this.popCancel()
+    this.popCancel = popIn(this.ui.shell.host, POP_SEC, POP_FROM)
   }
 
   /** Feel pose or eye-test pose (text between the heads and the answers), from the last placeInFront. */
@@ -526,7 +554,13 @@ export class BreathingRoomLevelCardUI extends BaseScriptComponent {
     if (!ui) return
     const show = shown && this.scaleLabels.length > 0
     setItemShown(ui.scale.item, show)
-    if (!show) return
+    if (!show) {
+      this.stopSpace()
+      return
+    }
+    setItemShown(ui.space.item, this.spaceTarget > 0)
+    setTextColor(ui.space.text, this.lastAccent)
+    if (!this.spaceCancel) this.setSpace(this.spaceTarget)
     const dim = withAlpha(TEXT_SECONDARY, SCALE_DIM_ALPHA)
     for (let i = 0; i < ui.scaleSteps.length; i++) {
       const step = ui.scaleSteps[i]
@@ -538,6 +572,37 @@ export class BreathingRoomLevelCardUI extends BaseScriptComponent {
       step.text.weight = active ? TYPE.boldWeight : SCALE_REST_WEIGHT
       setTextColor(step.text, active ? this.lastAccent : dim)
     }
+  }
+
+  // Run the breathing-room number from `from` to the target (jump when there is nothing to run from).
+  private runSpace(from: number): void {
+    this.stopSpace()
+    const to = this.spaceTarget
+    if (!(from > 0) || !(to > 0) || Math.abs(from - to) < 0.005) {
+      this.setSpace(to)
+      return
+    }
+    this.spaceCancel = tween01(
+      SPACE_TWEEN_SEC,
+      (t) => this.setSpace(from + (to - from) * t),
+      () => {
+        this.spaceCancel = null
+        this.setSpace(to)
+      },
+      "ease-out-sine"
+    )
+  }
+
+  private stopSpace(): void {
+    if (this.spaceCancel) {
+      this.spaceCancel()
+      this.spaceCancel = null
+    }
+  }
+
+  private setSpace(m2: number): void {
+    this.spaceShown = m2
+    if (this.ui) this.ui.space.text.text = m2 > 0 ? spaceText(m2) : ""
   }
 
   private applyFeelButtons(): void {

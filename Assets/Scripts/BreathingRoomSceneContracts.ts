@@ -31,6 +31,13 @@ export function figureName(index: number): string {
   return FIGURE_NAME_PREFIX + (s.length >= 3 ? s : ("000" + s).slice(-3));
 }
 
+// Eye-test count-along numbers over lit heads: "HeadCount_1" .. "HeadCount_8" (pool order).
+export const HEAD_COUNT_PREFIX = "HeadCount_";
+export const MAX_HEAD_COUNTS = 8; // the most people one square metre ever holds is 6
+export function headCountName(n: number): string {
+  return HEAD_COUNT_PREFIX + n;
+}
+
 export const COUNT_SQUARE_NAME = "CountSquare";
 export const COUNT_TILE_PREFIX = "CountTile_";
 export const MAX_COUNT_TILES = 6;

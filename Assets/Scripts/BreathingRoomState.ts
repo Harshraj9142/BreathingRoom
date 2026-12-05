@@ -35,6 +35,16 @@ export function numberText(d: number): string {
   return `${d} / m²`;
 }
 
+/** Floor space each person has at a density, m²: 1 / d to two decimals (6 -> 0.17). */
+export function spacePerPersonM2(d: number): number {
+  return d > 0 ? Math.round(100 / d) / 100 : 0;
+}
+
+/** The card's breathing-room line: spaceText(0.17) === "Breathing room: 0.17 m²". */
+export function spaceText(m2: number): string {
+  return `Breathing room: ${Math.round(m2 * 100) / 100} m²`;
+}
+
 /** i is 1-based: roundText(5, 5) === "Round 5 of 5". */
 export function roundText(i: number, n: number): string {
   return `Round ${i} of ${n}`;

@@ -54,6 +54,8 @@ export const SCALE_STEPS = 4
 const SCALE_H = 2.4 // one line: 2.0 em * 1.2
 const SCALE_STEP_W = 2.6
 const SCALE_GAP = 1.4
+/** Breathing-room line at the right end of the scale row; grows into the rest of the row. */
+const SPACE_W = 18
 const MEANING_H = 5.8
 const PROMPT_H = 6.0
 const VERDICT_H = 4.8
@@ -87,6 +89,7 @@ export interface CardTree {
   accentBar: RectCell
   scale: FlexBox
   scaleSteps: TextCell[]
+  space: TextCell
   meaning: TextCell
   prompt: TextCell
   verdict: TextCell
@@ -216,6 +219,19 @@ export function buildLevelCardTree(
       })
     )
   }
+
+  const space = addTextCell(scale.so, "LevelSpaceText", {
+    text: "",
+    emCm: TYPE.labelMinEmCm,
+    color: TEXT_SECONDARY,
+    widthCm: SPACE_W,
+    heightCm: SCALE_H,
+    hAlign: "right",
+    vAlign: "center",
+    overflow: "overflow",
+    grow: 1,
+    order: SCALE_STEPS
+  })
 
   // 2 - meaning line (feel), two lines, fades after the hold.
   const meaning = addTextCell(col, "LevelMeaningText", {
@@ -347,6 +363,7 @@ export function buildLevelCardTree(
     accentBar,
     scale,
     scaleSteps,
+    space,
     meaning,
     prompt,
     verdict,

@@ -1,10 +1,12 @@
 // BreathingRoomCrowdController.ts
 // Owns: the virtual-figure pool under "CrowdFigures" (created lazily, cap MAX_FIGURES), applying a
-// Layout (new set fills far->near while the old set leaves near->far), idle sway, depth-cue bands,
+// Layout (new set fills far->near, each person stepping in towards the viewer, while the old set
+// steps back and leaves near->far), idle sway and turning (a look aside now and then, less room the
+// denser the crowd), depth-cue bands,
 // each figure's look (one of FIGURE_LOOKS, fixed by where it stands) and level of detail (by
 // nearness rank), the 48 shared material variants (3 distance bands x 8 fade steps x head
 // lit/unlit), the level card's window through the crowd (a shader cut-out, see CardVeil), head
-// highlight, and live-transform measurements (countInside, measureMinClearanceCm) for LEAF.
+// highlight and the eye test's count-along numbers over lit heads, and live-transform measurements (countInside, measureMinClearanceCm) for LEAF.
 // Fully shown figures write depth, so people hide the people behind them as in a real crowd;
 // fading figures don't.
 // @inputs: figureMaterial, rimColor, rimStrength, fillInMs, riseCm, swayAmpCm.
@@ -28,9 +30,16 @@ import {
   waveBump,
   waveFrontX,
   WAVE_HALF_WIDTH_CM,
+  glanceDegFor,
+  idleYawRad,
+  stepBackCm,
+  stepBobCm,
+  STEP_BOB_CM,
+  STEP_IN_CM,
 } from "./BreathingRoomCrowdMotion";
 import { FIGURE_LOOKS, getFigureMesh, lodForRank } from "./BreathingRoomFigureMesh";
-import { figureName, MAX_FIGURES, FIGURE_HEAD_START_Y } from "./BreathingRoomSceneContracts";
+import { figureName, MAX_FIGURES, FIGURE_HEAD_START_Y, headCountName, MAX_HEAD_COUNTS } from "./BreathingRoomSceneContracts";
+import { textSizeForEm, TYPE } from "./UIKitHelpers";
 
 const TAG = "[BreathingRoomCrowdController]";
 const STEPS = 8; // fade steps 1..8 (0 = hidden)
@@ -80,7 +89,15 @@ const SWAY_PER_FRAME = 80;
 const WAVE_FIRST_DELAY_SEC = 7; // after the level's own line has had its 6 s
 const WAVE_PAUSE_SEC = 12;
 const LEAN_AXIS = new vec3(0, 0, 1); // leaning about stage +z by -θ tips the head towards +x (right)
-const ITEM_MS_CAP = 300;
+const ITEM_MS_CAP = 450;
+/** Count-along numbers over lit heads: em size (readable 3 to 6 m away), gap above the head, pop. */
+const HEAD_COUNT_EM_CM = 13;
+const HEAD_COUNT_ABOVE_CM = 16;
+const HEAD_COUNT_POP_SEC = 0.25;
+const HEAD_COUNT_RISE_CM = 8;
+const HEAD_COUNT_RENDER_ORDER = 20; // over the people and the UI panels // one person's step in (fade, rise and walk), at most
+/** Idle drift period relative to the sway period (slower: a turn, not a wobble). */
+const DRIFT_PERIOD_SCALE = 2.7;
 
 const FREE = 0;
 const FILLING = 1; // includes waiting for its delay (invisible until then)
@@ -107,9 +124,19 @@ interface Fig {
   matIdx: number; // variant currently assigned, -1 none
   phase: number;
   period: number;
-  yawRad: number; // facing, about +y
+  yawRad: number; // facing at rest, about +y
+  yawNow: number; // facing shown now (rest plus idle turn)
   leanMaxRad: number; // the wave's lean limit for this figure (0: stands straight)
   leanRad: number; // lean shown now
+}
+
+interface HeadCount {
+  so: SceneObject;
+  tr: Transform;
+  text: Text;
+  fig: Fig | null; // whose head it counts (null: free)
+  startSec: number; // when it popped in
+  popping: boolean;
 }
 
 interface Wave {
@@ -157,6 +184,9 @@ export class BreathingRoomCrowdController extends BaseScriptComponent {
   private lastUser: Pt = { x: 0, z: 0 };
   private pendingIn = 0;
   private swayCursor = 0;
+  private glanceDeg = 0; // how far people look aside in the crowd shown now
+  private headCounts: HeadCount[] = [];
+  private headCountsPopping = 0;
 
   private variants: Material[] = [];
   private variantsBuilt = false;
@@ -183,6 +213,7 @@ export class BreathingRoomCrowdController extends BaseScriptComponent {
   showCrowd(layout: Layout, heights: number[], user: Pt): void {
     if (!this.variantsBuilt) this.buildVariants();
     this.stopWave(); // a new crowd stands straight; Main starts a wave for it if it wants one
+    this.clearHeadCounts();
     const now = getTime();
     this.startLeaving(this.active, user, now);
 
@@ -193,6 +224,7 @@ export class BreathingRoomCrowdController extends BaseScriptComponent {
     this.lastUser = { x: user.x, z: user.z };
     this.pendingIn = 0;
     this.swayCursor = 0;
+    this.glanceDeg = glanceDegFor(layout.density);
 
     const index = new Map<Body, number>();
     for (let j = 0; j < n; j++) index.set(layout.bodies[j], j);
@@ -228,9 +260,10 @@ export class BreathingRoomCrowdController extends BaseScriptComponent {
       f.startSec = now + (delays[r - skip] || 0) / 1000;
       f.matIdx = -1;
       f.yawRad = (body.yawDeg * Math.PI) / 180;
+      f.yawNow = f.yawRad;
       f.leanMaxRad = 0;
       f.leanRad = 0;
-      f.tr.setLocalRotation(quat.angleAxis(f.yawRad, vec3.up()));
+      this.applyRotation(f);
       const w = widthFor(body); // a little narrower at most: the footprint never grows
       f.tr.setLocalScale(new vec3(w, heightCm / FIGURE.baseHeightCm, w));
       this.pose(f, 0, now); // sunk and invisible until its delay passes
@@ -243,6 +276,7 @@ export class BreathingRoomCrowdController extends BaseScriptComponent {
 
   clearCrowd(animate: boolean): void {
     this.stopWave();
+    this.clearHeadCounts();
     if (animate) {
       this.startLeaving(this.active, this.lastUser, getTime());
     } else {
@@ -268,6 +302,44 @@ export class BreathingRoomCrowdController extends BaseScriptComponent {
       f.lit = false;
     }
     this.setLevel(f, f.level, true);
+  }
+
+  /**
+   * Eye-test count-along: show `label` ("1", "2", ...) over this body's head in `color`, popping up
+   * and facing the viewer; null takes it away. At most MAX_HEAD_COUNTS at once.
+   */
+  setHeadCount(bodyIndex: number, label: string | null, color: vec4 | null): void {
+    if (!this.layout || bodyIndex < 0 || bodyIndex >= this.byBody.length) return;
+    const f = this.byBody[bodyIndex];
+    if (!f || f.state === FREE) return;
+    let hc: HeadCount | null = null;
+    for (const h of this.headCounts) if (h.fig === f) hc = h;
+    if (!label) {
+      if (hc) this.hideHeadCount(hc);
+      return;
+    }
+    if (!hc) hc = this.freeHeadCount();
+    if (!hc) return;
+    hc.fig = f;
+    hc.text.text = label;
+    if (color) hc.text.textFill.color = new vec4(color.x, color.y, color.z, 1);
+    hc.startSec = getTime();
+    if (!hc.popping) this.headCountsPopping++;
+    hc.popping = true;
+    this.poseHeadCount(hc, 0);
+    hc.so.enabled = true;
+  }
+
+  /** Take every count-along number away. */
+  clearHeadCounts(): void {
+    for (const h of this.headCounts) if (h.fig) this.hideHeadCount(h);
+  }
+
+  /** Count-along numbers shown now (for LEAF). */
+  headCountsShown(): number {
+    let n = 0;
+    for (const h of this.headCounts) if (h.fig) n++;
+    return n;
   }
 
   /**
@@ -399,16 +471,76 @@ export class BreathingRoomCrowdController extends BaseScriptComponent {
     }
 
     const n = this.active.length;
-    if (n > 0 && this.swayAmpCm > 0) {
+    if (n > 0) {
       const k = Math.min(n, SWAY_PER_FRAME);
       for (let c = 0; c < k; c++) {
         if (this.swayCursor >= n) this.swayCursor = 0;
         const f = this.active[this.swayCursor++];
-        if (f.state === SETTLED) this.place(f, 0, now);
+        if (f.state !== SETTLED) continue;
+        if (this.swayAmpCm > 0) this.place(f, 0, now, 0);
+        this.turn(f, now);
       }
     }
 
     if (this.wave) this.stepWave(this.wave, now);
+    if (this.headCountsPopping > 0) this.stepHeadCounts(now);
+  }
+
+  // ---- Count-along numbers ----
+
+  private stepHeadCounts(now: number): void {
+    for (const h of this.headCounts) {
+      if (!h.popping || !h.fig) continue;
+      const u = clamp01((now - h.startSec) / HEAD_COUNT_POP_SEC);
+      this.poseHeadCount(h, u);
+      if (u >= 1) {
+        h.popping = false;
+        this.headCountsPopping--;
+      }
+    }
+  }
+
+  // u: 0 = just appeared (small, a little low), 1 = full size over the head. Faces the viewer.
+  private poseHeadCount(h: HeadCount, u: number): void {
+    const f = h.fig;
+    if (!f) return;
+    const p = f.tr.getLocalPosition();
+    const e = 1 - (1 - u) * (1 - u) * (1 - u); // ease out
+    const y = f.heightCm + HEAD_COUNT_ABOVE_CM - HEAD_COUNT_RISE_CM * (1 - e);
+    h.tr.setLocalPosition(new vec3(p.x, y, p.z));
+    const toUser = new vec3(this.lastUser.x - p.x, 0, -this.lastUser.z - p.z);
+    if (toUser.length > 1) h.tr.setLocalRotation(quat.lookAt(toUser.normalize(), vec3.up()));
+    const k = 0.5 + 0.5 * e;
+    h.tr.setLocalScale(new vec3(k, k, k));
+  }
+
+  private hideHeadCount(h: HeadCount): void {
+    if (h.popping) this.headCountsPopping--;
+    h.popping = false;
+    h.fig = null;
+    h.so.enabled = false;
+  }
+
+  private freeHeadCount(): HeadCount | null {
+    for (const h of this.headCounts) if (!h.fig) return h;
+    if (this.headCounts.length >= MAX_HEAD_COUNTS) return null;
+    const so = global.scene.createSceneObject(headCountName(this.headCounts.length + 1));
+    so.setParent(this.getSceneObject());
+    so.enabled = false;
+    const t = so.createComponent("Component.Text") as Text;
+    t.size = textSizeForEm(HEAD_COUNT_EM_CM);
+    t.weight = TYPE.boldWeight;
+    t.horizontalAlignment = HorizontalAlignment.Center;
+    t.verticalAlignment = VerticalAlignment.Center;
+    t.horizontalOverflow = HorizontalOverflow.Overflow;
+    t.verticalOverflow = VerticalOverflow.Overflow;
+    t.depthTest = false;
+    t.setRenderOrder(HEAD_COUNT_RENDER_ORDER);
+    const half = HEAD_COUNT_EM_CM;
+    t.layoutRect = Rect.create(-half, half, -half / 2, half / 2);
+    const h: HeadCount = { so, tr: so.getTransform(), text: t, fig: null, startSec: 0, popping: false };
+    this.headCounts.push(h);
+    return h;
   }
 
   // ---- Crowd wave ----
@@ -454,8 +586,21 @@ export class BreathingRoomCrowdController extends BaseScriptComponent {
 
   private setLean(f: Fig, leanRad: number): void {
     f.leanRad = leanRad;
-    const yaw = quat.angleAxis(f.yawRad, vec3.up());
-    f.tr.setLocalRotation(leanRad === 0 ? yaw : quat.angleAxis(-leanRad, LEAN_AXIS).multiply(yaw));
+    this.applyRotation(f);
+  }
+
+  // Idle turn: rest facing plus a slow drift and the odd look aside. Turning about the figure's own
+  // vertical axis never changes its eye clearance (the clearance model is round about that axis).
+  private turn(f: Fig, now: number): void {
+    const yaw = f.yawRad + idleYawRad(now, f.phase, f.period * DRIFT_PERIOD_SCALE, this.glanceDeg);
+    if (Math.abs(yaw - f.yawNow) < 1e-4) return;
+    f.yawNow = yaw;
+    this.applyRotation(f);
+  }
+
+  private applyRotation(f: Fig): void {
+    const yaw = quat.angleAxis(f.yawNow, vec3.up());
+    f.tr.setLocalRotation(f.leanRad === 0 ? yaw : quat.angleAxis(-f.leanRad, LEAN_AXIS).multiply(yaw));
   }
 
   // Old set leaves near->far from `user`; figures that never became visible go straight back.
@@ -491,18 +636,33 @@ export class BreathingRoomCrowdController extends BaseScriptComponent {
   }
 
   private itemMs(): number {
-    return Math.min(ITEM_MS_CAP, this.fillInMs / 3);
+    return Math.min(ITEM_MS_CAP, this.fillInMs / 2);
   }
 
-  // t01: 0 = hidden and sunk, 1 = fully shown at rest.
+  // t01: 0 = hidden, sunk and STEP_IN_CM back from its spot (away from the viewer), 1 = fully
+  // shown at rest. Filling runs t up (stepping in, two footfalls); leaving runs it down.
   private pose(f: Fig, t01: number, now: number): void {
-    this.place(f, riseOffsetCm(t01, this.riseCm), now);
+    const back = stepBackCm(t01, STEP_IN_CM);
+    const lift = back > 0 ? stepBobCm(t01, STEP_BOB_CM) : 0;
+    this.place(f, riseOffsetCm(t01, this.riseCm) + lift, now, back);
     this.setLevel(f, fadeLevel(t01, STEPS), false);
   }
 
-  private place(f: Fig, riseY: number, now: number): void {
+  // Rest spot plus sway, and backCm further from the viewer along the line from them (never nearer).
+  private place(f: Fig, riseY: number, now: number, backCm: number): void {
     const s = swayCm(now, f.phase, f.period, this.swayAmpCm);
-    f.tr.setLocalPosition(new vec3(f.x + s.dx, riseY, -(f.z + s.dz)));
+    let x = f.x + s.dx;
+    let z = f.z + s.dz;
+    if (backCm > 0) {
+      const dx = f.x - this.lastUser.x;
+      const dz = f.z - this.lastUser.z;
+      const len = Math.hypot(dx, dz);
+      if (len > 1) {
+        x += (dx / len) * backCm;
+        z += (dz / len) * backCm;
+      }
+    }
+    f.tr.setLocalPosition(new vec3(x, riseY, -z));
   }
 
   // Does the figure's silhouette (rest pose: 45 cm wide, feet to head) overlap the card's
@@ -586,6 +746,7 @@ export class BreathingRoomCrowdController extends BaseScriptComponent {
       phase: hash01(i),
       period: 3 + 2 * hash01(i + 7919),
       yawRad: 0,
+      yawNow: 0,
       leanMaxRad: 0,
       leanRad: 0,
     };

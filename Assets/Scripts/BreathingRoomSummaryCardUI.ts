@@ -21,7 +21,7 @@
 
 import Event, {PublicApi} from "InteractionKit.lspkg/Utils/Event"
 import type {FlexLayout} from "UIKit.lspkg/Scripts/Components/Layout2D/Flex/FlexLayout"
-import type {TextCell} from "./UIKitHelpers"
+import type {CancelFunction, TextCell} from "./UIKitHelpers"
 import {
   addButtonCell,
   addFlexBox,
@@ -32,6 +32,10 @@ import {
   FlexDirection,
   FlexJustify,
   hexColor,
+  POP_FROM,
+  POP_SEC,
+  popIn,
+  tween01,
   setItemShown,
   setTextColor,
   IconLayout,
@@ -62,6 +66,10 @@ const MAX_CHIPS = 6 // clampRoundCount allows 3..6 rounds
 const CHIP_EM = 1.8
 const CHIP_H = 4.4 // two lines: 2 * 1.8 em * 1.2 = 4.32
 const CHIP_W = 5.6
+/** Review chips pop in one by one after the card: delay, each chip's pop, and the stagger. */
+const CHIP_POP_DELAY_SEC = 0.2
+const CHIP_POP_SEC = 0.28
+const CHIP_STAGGER_SEC = 0.12
 /** Gap between chips: wide for up to 5 rounds (5 * 5.6 + 4 * 1.6 = 34.4), tight for 6 (36.6). */
 const CHIP_GAP_WIDE = 1.6
 const CHIP_GAP_TIGHT = 0.6
@@ -134,6 +142,8 @@ export class BreathingRoomSummaryCardUI extends BaseScriptComponent {
 
   // Requested state, buffered so any public call is safe before the build.
   private visible: boolean = false
+  private popCancel: CancelFunction | null = null
+  private chipCancel: CancelFunction | null = null
   private content: SummaryContent | null = null
 
   onAwake(): void {
@@ -329,6 +339,39 @@ export class BreathingRoomSummaryCardUI extends BaseScriptComponent {
 
   private applyVisible(): void {
     if (!this.host) return
+    const turningOn = this.visible && !this.host.enabled
     this.host.enabled = this.visible
+    if (!turningOn) return
+    if (this.popCancel) this.popCancel()
+    this.popCancel = popIn(this.host, POP_SEC, POP_FROM)
+    this.popChips(this.content ? this.content.review.length : 0)
+  }
+
+  // The review chips pop in one after another, left to right (scale only: their text and
+  // visibility are final at once).
+  private popChips(n: number): void {
+    if (this.chipCancel) this.chipCancel()
+    this.chipCancel = null
+    const count = Math.min(n, this.chips.length)
+    if (count <= 0) return
+    const total = CHIP_POP_DELAY_SEC + CHIP_POP_SEC + (count - 1) * CHIP_STAGGER_SEC
+    const set = (now: number) => {
+      for (let i = 0; i < count; i++) {
+        const u = Math.min(1, Math.max(0, (now - CHIP_POP_DELAY_SEC - i * CHIP_STAGGER_SEC) / CHIP_POP_SEC))
+        const e = 1 - (1 - u) * (1 - u) * (1 - u)
+        const k = 0.3 + 0.7 * e
+        this.chips[i].so.getTransform().setLocalScale(new vec3(k, k, k))
+      }
+    }
+    set(0)
+    this.chipCancel = tween01(
+      total,
+      (t) => set(t * total),
+      () => {
+        this.chipCancel = null
+        set(total + 1)
+      },
+      "linear"
+    )
   }
 }

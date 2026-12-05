@@ -599,6 +599,18 @@ export function tween01(
   })
 }
 
+/** Panel pop-in: local scale runs from fromScale to 1 with an ease-out. Returns the cancel. */
+export function popIn(target: SceneObject, durationSec: number, fromScale: number): CancelFunction {
+  const tr = target.getTransform()
+  const set = (k: number) => tr.setLocalScale(new vec3(k, k, k))
+  set(fromScale)
+  return tween01(durationSec, (t) => set(fromScale + (1 - fromScale) * t), () => set(1), "ease-out-sine")
+}
+
+/** How long a panel takes to pop in, and the scale it starts from. */
+export const POP_SEC = 0.32
+export const POP_FROM = 0.9
+
 export type {CancelFunction}
 
 // Re-export the vocabulary so module files import from one place.

@@ -34,6 +34,7 @@ import {
   roundText,
   scoreText,
   sourceForTone,
+  spacePerPersonM2,
   verdictDetail,
   verdictHeadline,
 } from "./BreathingRoomState";
@@ -303,7 +304,7 @@ export class BreathingRoomMain extends BaseScriptComponent {
 
     this.levelCard.showLevel(numberText(d), level.line, level.source, color);
     this.levelCard.setFeelButtons(this.state.canFewer(), this.state.canMore(), this.state.canTestEye());
-    this.levelCard.setDensityScale(LEVELS.map((l) => String(l.density)), this.state.levelIndex);
+    this.levelCard.setDensityScale(LEVELS.map((l) => String(l.density)), this.state.levelIndex, spacePerPersonM2(d));
     if (level.tone === "danger") this.levelCard.pulseAccent();
     // After showLevel: coming back from the eye test, the card only returns to its feel pose there.
     this.crowd.setCardVeil(this.cardVeil(eye)); // ghost the people between the eyes and the card

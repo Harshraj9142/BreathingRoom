@@ -151,9 +151,9 @@ a real lean (5.0° measured) and the clearance from the live tilt (28.5 cm at wo
   warning red). `BreathingRoomState` keeps the round results (`results`, `reviewChip`); the chip
   gap is 1.6 cm for up to 5 rounds and 0.6 cm for 6. Card height 39 cm.
 - **Best score.** The summary adds "New best: 3 of 5" or "Best so far: 4 of 5" (`bestText`),
-  kept in `persistentStorageSystem` per round count (`breathingRoom.bestScore.5`). Lens Studio's
-  preview clears persistent storage on every lens reset, so in the preview it always reads "New
-  best"; it persists between sessions on Spectacles.
+  kept in `persistentStorageSystem` per round count (`breathingRoom.bestScore.5`). In the preview
+  it sometimes survives a lens reset and sometimes not ("Best so far: 3 of 5" after a LEAF run, "New
+  best" in other runs), so LEAF Done4 accepts either form.
 - **Density scale.** Under the level card's accent bar, "1  2  4  6": the current level bold in
   the level colour, the others dim. Shows where you are on the ladder at a glance; hidden in the
   eye test (it would give the answer away). The card grew from 31 to 32 cm for it; the eye-test
@@ -175,6 +175,28 @@ intro's text, that no crowd, count square or Start again shows before Begin, and
 does not bring it back. Capture: `devpost/captures/intro.png`.
 
 `npm test`: 48 of 48. LEAF: 5 of 5.
+
+## Life and animation (5 Dec, late afternoon; Harsh: "full wow")
+
+- **Stepping in.** Each person walks the last 40 cm to their spot, away from you at first (never
+  nearer), with two small footfalls, while fading in and rising; leaving reverses it. One person's
+  step takes 450 ms (it was 300); the whole crowd still arrives in the 0.9 s `fillInMs`.
+- **Idle turning.** A slow ±3° drift plus, once every 18 to 36 s per person, a smooth look aside and
+  back over 2.8 s: up to 35° at 1 per m², 25° at 2, 10° at 4 and 3° at 6, where there is no room to
+  turn (`glanceDegFor`, `idleYawRad`; the layout checks footprints unturned, so big turns stay out
+  of dense crowds). Turning about the figure's own axis keeps the clearance (the model is round).
+- **Count-along.** During the eye-test reveal each lit head gets its number ("1", "2", ...) in the
+  tone colour, popping up 16 cm over the head and facing you (`HeadCount_1..8` under
+  CrowdFigures, no depth test, drawn over everything). LEAF Done3 checks the numbers are 1 to d.
+- **Breathing room.** The scale row ends with "Breathing room: 0.17 m²" (1 / density, two decimals,
+  `spacePerPersonM2`, `spaceText`) in the level colour; on a level change it runs from the old
+  value to the new one over 0.7 s. LEAF Done1 checks it at every level.
+- **Pop-in.** The level card (on appearing, the intro, and entering the eye test), the answers
+  and the summary scale in from 0.9 over 0.32 s (`popIn` in UIKitHelpers); the summary's chips
+  follow one by one, 0.12 s apart.
+- LEAF Done2 after these: worst clearance 29.1 cm settled, 28.7 cm during the push (5.0° lean).
+
+`npm test`: 51 of 51. LEAF: 5 of 5.
 
 ## Still left
 - [x] The two design calls and the three design notes: done in the design pass above. "1 / m²"

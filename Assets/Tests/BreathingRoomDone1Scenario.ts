@@ -6,6 +6,7 @@ import {DefaultLeafInteractor} from "Leaf.lspkg/Interactors/interactor/DefaultLe
 import {Scenario} from "Leaf.lspkg/Scenarios/scenario/Scenario"
 import {expect} from "Leaf.lspkg/Utils/common/Expect"
 import {sleep} from "Leaf.lspkg/Utils/common/Utils"
+import {spacePerPersonM2, spaceText} from "../Scripts/BreathingRoomState"
 import {begin, enabled, press, text, waitSettled} from "./BreathingRoomLeafHelpers"
 
 @component
@@ -39,6 +40,7 @@ export class BreathingRoomDone1Scenario extends Scenario {
     expect(s.mode).toBe("feel")
     expect(s.density).toBe(1)
     expect(text("LevelNumberText")).toBe("1 / m²")
+    expect(text("LevelSpaceText")).toBe("Breathing room: 1 m²")
     expect(enabled("CountSquare")).toBe(true)
     expect(s.countSquareExpected).toBe(1)
     expect(s.countSquareMeasured).toBe(1)
@@ -52,6 +54,8 @@ export class BreathingRoomDone1Scenario extends Scenario {
       expect(text("LevelNumberText")).toBe(d + " / m²")
       expect(s.countSquareExpected).toBe(d)
       expect(s.countSquareMeasured).toBe(d)
+      await sleep(800) // the breathing-room number runs to its new value over 0.7 s
+      expect(text("LevelSpaceText")).toBe(spaceText(spacePerPersonM2(d)))
     }
     await waitSettled()
   }

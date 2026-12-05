@@ -7,7 +7,7 @@ import {Scenario} from "Leaf.lspkg/Scenarios/scenario/Scenario"
 import {expect} from "Leaf.lspkg/Utils/common/Expect"
 import {sleep} from "Leaf.lspkg/Utils/common/Utils"
 import {correctAnswer} from "../Scripts/CrowdLayout"
-import {begin, enabled, enabledFigures, goToEyeTest, press, snap, text, waitSettled} from "./BreathingRoomLeafHelpers"
+import {begin, enabled, enabledChildren, enabledFigures, goToEyeTest, press, snap, text, waitSettled} from "./BreathingRoomLeafHelpers"
 
 const EYE_TEST_NEAR_EDGE_CM = 300
 
@@ -57,6 +57,13 @@ export class BreathingRoomDone3Scenario extends Scenario {
     for (let i = 1; i < seen.length; i++) expect(seen[i] - seen[i - 1]).toBe(1)
     // Every head from the first observed one to d was seen on its own.
     expect(seen.length >= d).toBe(true)
+
+    // Count-along: one number over each lit head, 1 to d.
+    const counts = enabledChildren("CrowdFigures", "HeadCount_")
+    const labels = counts.map((c) => (c.getComponent("Component.Text") as Text).text).sort((a, b) => Number(a) - Number(b))
+    print("[LEAF] Done3 count-along numbers " + JSON.stringify(labels))
+    expect(labels.length).toBe(d)
+    for (let i = 0; i < labels.length; i++) expect(labels[i]).toBe(String(i + 1))
 
     // The verdict matches correctAnswer(d).
     expect(s.lastCorrect).toBe(true)
