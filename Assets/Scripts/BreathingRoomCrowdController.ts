@@ -6,7 +6,9 @@
 // each figure's look (one of FIGURE_LOOKS, fixed by where it stands) and level of detail (by
 // nearness rank), the 48 shared material variants (3 distance bands x 8 fade steps x head
 // lit/unlit), the level card's window through the crowd (a shader cut-out, see CardVeil), head
-// highlight and the eye test's count-along numbers over lit heads, and live-transform measurements (countInside, measureMinClearanceCm) for LEAF.
+// highlight and the eye test's count-along numbers over lit heads, touch (the user's own hands
+// reaching into someone light that person's head; the hands are only compared with the virtual
+// people, never recorded), and live-transform measurements (countInside, measureMinClearanceCm) for LEAF.
 // Fully shown figures write depth, so people hide the people behind them as in a real crowd;
 // fading figures don't.
 // @inputs: figureMaterial, rimColor, rimStrength, fillInMs, riseCm, swayAmpCm.
@@ -17,7 +19,9 @@
 // and the 48-variant material cache; splitting it would spread the pool state across files.
 
 import { Layout, Body, fillOrder } from "./CrowdLayout";
-import { FIGURE, Pt, Eye, fromStageLocal, figureClearanceCm, CLEARANCE_MIN_CM, CLEARANCE_MARGIN_CM } from "./BreathingRoomGeometry";
+import { FIGURE, Pt, Eye, fromStageLocal, figureClearanceCm, CLEARANCE_MIN_CM, CLEARANCE_MARGIN_CM, touchesFigure } from "./BreathingRoomGeometry";
+import { HandInputData } from "InteractionKit.lspkg/Providers/HandInputData/HandInputData";
+import type TrackedHand from "InteractionKit.lspkg/Providers/HandInputData/TrackedHand";
 import {
   clamp01,
   fillDelaysMs,
@@ -95,7 +99,10 @@ const HEAD_COUNT_EM_CM = 13;
 const HEAD_COUNT_ABOVE_CM = 16;
 const HEAD_COUNT_POP_SEC = 0.25;
 const HEAD_COUNT_RISE_CM = 8;
-const HEAD_COUNT_RENDER_ORDER = 20; // over the people and the UI panels // one person's step in (fade, rise and walk), at most
+const HEAD_COUNT_RENDER_ORDER = 20; // over the people and the UI panels
+/** Touch: a touched head stays lit this long after the hand leaves; only people this near are checked. */
+const TOUCH_HOLD_SEC = 0.6;
+const TOUCH_NEAR_CM = 130; // one person's step in (fade, rise and walk), at most
 /** Idle drift period relative to the sway period (slower: a turn, not a wobble). */
 const DRIFT_PERIOD_SCALE = 2.7;
 
@@ -128,6 +135,7 @@ interface Fig {
   yawNow: number; // facing shown now (rest plus idle turn)
   leanMaxRad: number; // the wave's lean limit for this figure (0: stands straight)
   leanRad: number; // lean shown now
+  touchUntil: number; // touched: head lit until then (getTime seconds); 0 = not touched
 }
 
 interface HeadCount {
@@ -187,6 +195,12 @@ export class BreathingRoomCrowdController extends BaseScriptComponent {
   private glanceDeg = 0; // how far people look aside in the crowd shown now
   private headCounts: HeadCount[] = [];
   private headCountsPopping = 0;
+  private touchOn = false;
+  private touchColor: vec4 = new vec4(1, 1, 1, 1);
+  private onTouchStart: (() => void) | null = null;
+  private touched: Fig[] = [];
+  private touches = 0;
+  private hands: TrackedHand[] | null = null;
 
   private variants: Material[] = [];
   private variantsBuilt = false;
@@ -214,6 +228,8 @@ export class BreathingRoomCrowdController extends BaseScriptComponent {
     if (!this.variantsBuilt) this.buildVariants();
     this.stopWave(); // a new crowd stands straight; Main starts a wave for it if it wants one
     this.clearHeadCounts();
+    this.releaseTouches();
+    this.touches = 0;
     const now = getTime();
     this.startLeaving(this.active, user, now);
 
@@ -277,6 +293,7 @@ export class BreathingRoomCrowdController extends BaseScriptComponent {
   clearCrowd(animate: boolean): void {
     this.stopWave();
     this.clearHeadCounts();
+    this.releaseTouches();
     if (animate) {
       this.startLeaving(this.active, this.lastUser, getTime());
     } else {
@@ -328,6 +345,27 @@ export class BreathingRoomCrowdController extends BaseScriptComponent {
     hc.popping = true;
     this.poseHeadCount(hc, 0);
     hc.so.enabled = true;
+  }
+
+  /**
+   * Touch (feel mode): when the user's fingertip or palm reaches inside someone, light that person's
+   * head in `color` until a moment after the hand leaves; onStart runs as each touch begins.
+   * Off: every touched head goes dark.
+   */
+  setTouch(enabled: boolean, color: vec4 | null, onStart: (() => void) | null): void {
+    this.touchOn = enabled;
+    if (color) this.touchColor = new vec4(color.x, color.y, color.z, 1);
+    this.onTouchStart = onStart;
+    if (!enabled) this.releaseTouches();
+  }
+
+  /** People touched now, and touches since the crowd was shown (for LEAF and logs). */
+  touchedCount(): number {
+    return this.touched.length;
+  }
+
+  touchCount(): number {
+    return this.touches;
   }
 
   /** Take every count-along number away. */
@@ -484,6 +522,86 @@ export class BreathingRoomCrowdController extends BaseScriptComponent {
 
     if (this.wave) this.stepWave(this.wave, now);
     if (this.headCountsPopping > 0) this.stepHeadCounts(now);
+    if (this.touchOn || this.touched.length > 0) this.stepTouch(now);
+  }
+
+  // ---- Touch ----
+
+  private stepTouch(now: number): void {
+    if (this.touchOn) {
+      const pts = this.handPoints();
+      if (pts.length > 0) {
+        const ux = this.lastUser.x;
+        const uz = this.lastUser.z;
+        for (const f of this.active) {
+          if (f.state !== SETTLED) continue;
+          if (Math.abs(f.x - ux) > TOUCH_NEAR_CM || Math.abs(f.z - uz) > TOUCH_NEAR_CM) continue;
+          const p = f.tr.getLocalPosition();
+          for (const q of pts) {
+            if (touchesFigure(q.x - p.x, q.z - p.z, q.y - p.y, f.heightCm)) {
+              this.touch(f, now);
+              break;
+            }
+          }
+        }
+      }
+    }
+    for (let i = this.touched.length - 1; i >= 0; i--) {
+      const f = this.touched[i];
+      if (this.touchOn && now < f.touchUntil && f.state === SETTLED) continue;
+      this.untouch(f);
+      this.touched[i] = this.touched[this.touched.length - 1];
+      this.touched.pop();
+    }
+  }
+
+  private touch(f: Fig, now: number): void {
+    const fresh = f.touchUntil <= 0;
+    f.touchUntil = now + TOUCH_HOLD_SEC;
+    if (!fresh) return;
+    this.touched.push(f);
+    this.touches++;
+    this.useLitColor(this.touchColor);
+    f.lit = true;
+    this.setLevel(f, f.level, true);
+    if (this.onTouchStart) this.onTouchStart();
+  }
+
+  private untouch(f: Fig): void {
+    f.touchUntil = 0;
+    if (!f.lit) return;
+    f.lit = false;
+    if (f.state !== FREE) this.setLevel(f, f.level, true);
+  }
+
+  private releaseTouches(): void {
+    for (const f of this.touched) this.untouch(f);
+    this.touched = [];
+  }
+
+  // Tracked fingertips and palms of both hands, in this object's local frame (the stage frame).
+  // Only compared with the virtual figures; never stored.
+  private handPoints(): vec3[] {
+    if (!this.hands) {
+      try {
+        const data = HandInputData.getInstance();
+        this.hands = [data.getHand("left"), data.getHand("right")];
+      } catch (e) {
+        print(TAG + " hand tracking unavailable, touch is off (" + e + ")");
+        this.hands = [];
+      }
+    }
+    const out: vec3[] = [];
+    if (this.hands.length === 0) return out;
+    const inv = this.getSceneObject().getTransform().getInvertedWorldTransform();
+    for (const hand of this.hands) {
+      // A pinching hand is pressing the UI, not reaching into the crowd.
+      if (!hand || !hand.isTracked() || hand.isPinching()) continue;
+      for (const k of [hand.indexTip, hand.middleTip, hand.middleKnuckle]) {
+        if (k) out.push(inv.multiplyPoint(k.position));
+      }
+    }
+    return out;
   }
 
   // ---- Count-along numbers ----
@@ -749,6 +867,7 @@ export class BreathingRoomCrowdController extends BaseScriptComponent {
       yawNow: 0,
       leanMaxRad: 0,
       leanRad: 0,
+      touchUntil: 0,
     };
     this.pool.push(f);
     return f;

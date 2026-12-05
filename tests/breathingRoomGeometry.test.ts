@@ -17,6 +17,8 @@ import {
   CLEARANCE_MIN_CM,
   CLEARANCE_MARGIN_CM,
   MIN_FIGURE_HEIGHT_CM,
+  touchesFigure,
+  TOUCH_RADIUS_CM,
 } from "../Assets/Scripts/BreathingRoomGeometry.ts";
 import { buildLayout, bodiesInCell, nearestCell, footprintSeparation, patternFor } from "../Assets/Scripts/CrowdLayout.ts";
 import type { Body } from "../Assets/Scripts/CrowdLayout.ts";
@@ -191,4 +193,19 @@ test("figureClearanceCm and minClearanceCm sanity", () => {
   const short = figureClearanceCm(eye, { x: 0, z: 33 }, 145);
   assert.ok(tall < short, `at 33 cm a 180 cm figure (${tall.toFixed(1)}) should be closer than a 145 cm one (${short.toFixed(1)})`);
   assert.equal(minClearanceCm(eye, []), 9999);
+});
+
+test("touch: a fingertip inside someone from the hips up touches them; beside or below does not", () => {
+  const h = 170;
+  assert.equal(touchesFigure(0, 0, 120, h), true); // chest
+  assert.equal(touchesFigure(10, -8, 150, h), true);
+  assert.equal(touchesFigure(TOUCH_RADIUS_CM, 0, 120, h), false); // at the edge: not inside
+  assert.equal(touchesFigure(0, 30, 120, h), false); // in front of them
+  assert.equal(touchesFigure(0, 0, 60, h), false); // below the hips
+  assert.equal(touchesFigure(0, 0, 175, h), false); // above the head
+  assert.equal(touchesFigure(0, 0, 120, 0), false);
+  // At 6 per m² the nearest neighbours stand about 41 cm away: hands hanging at your sides (about
+  // 20 cm from your own axis) stay clear of them; a hand reaching 30 cm forward does not.
+  assert.equal(touchesFigure(41 - 20, 0, 85, h), false);
+  assert.equal(touchesFigure(0, 41 - 30, 130, h), true);
 });

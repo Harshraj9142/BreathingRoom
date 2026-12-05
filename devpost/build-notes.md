@@ -204,6 +204,28 @@ does not bring it back. Capture: `devpost/captures/intro.png`.
 
 `npm test`: 51 of 51. LEAF: 5 of 5.
 
+## Touch (5 Dec evening)
+
+- In feel mode, anyone your hand goes into lights up in the level colour (the eye-test lit look)
+  with the UI tick, and goes dark 0.6 s after the hand leaves (`TOUCH_HOLD_SEC`). Off in the
+  intro and the eye test.
+- Hand points: index tip, middle tip and middle knuckle of each tracked hand from InteractionKit's
+  `HandInputData`, moved into the stage frame. A hit is within 20 cm of the person's axis and
+  between half and full height (`touchesFigure`, Node-tested). Only settled people within 130 cm
+  are checked. A pinching hand is skipped: it is pressing the card, not reaching into the crowd.
+- Snapshot `touched` (lit now) and `touches` (since the crowd was shown). LEAF Done2 moves LEAF's
+  simulated right hand to about 15° below the gaze, inside the nearest person whose half-to-full
+  height band holds that point (Figure_348, 65 cm ahead), waits for `touched > 0`, hides the hand
+  and waits for `touched === 0`.
+- LEAF's simulated hand counts as tracked only while it is in the camera's view
+  (`Hand.inFOV`). A hand put at the chest of the person 30 cm ahead is about 60° below the gaze, so
+  it is not tracked there; that is why the test reaches just below the gaze. The PreviewInteract
+  `Hover` tool behaves the same way.
+- In the preview, an arm reaching the person 70 cm ahead also lights the one 30 cm ahead that it
+  passes through: `devpost/captures/touch-6-per-m2.png`.
+
+`npm test`: 52 of 52. LEAF: 5 of 5.
+
 ## Still left
 - [x] The two design calls and the three design notes: done in the design pass above. "1 / m²"
   still has no source line (baseline level, left as is).

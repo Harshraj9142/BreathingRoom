@@ -1,7 +1,8 @@
 // BreathingRoomGeometry.ts
 // Owns: the layout <-> stage mapping, the buildLayout OPTIONS for feel mode (which slot the user takes)
 //   and the eye test, the count cell, the count-square tiles and footprint-oval spot, figure dimensions,
-//   the conservative eye-clearance model and per-figure height capping.
+//   the conservative eye-clearance model, per-figure height capping, and the touch test (does a point,
+//   such as the user's fingertip, reach inside a standing figure).
 // Pure: no Lens Studio globals, no decorators, erasable TypeScript only, so it runs in Lens Studio and
 //   under `node --test`. Units are centimetres. Layout frame: x = right, z = forward (ahead of the user).
 //   Stage-local frame (BreathingRoomStage on the floor, local -Z = the user's look): (x, y, -z).
@@ -173,4 +174,23 @@ export function minClearanceCm(eye: Eye, figs: Array<{ x: number; z: number; hei
   let min = 9999;
   for (const f of figs) min = Math.min(min, figureClearanceCm(eye, f, f.heightCm));
   return min;
+}
+
+// ---- Touch (the user's hands against the virtual people) ----
+
+/** A hand point counts as touching someone within this distance of their vertical axis. */
+export const TOUCH_RADIUS_CM = 20;
+/** ... and between this fraction of their height (about the hips) and the top of the head. */
+export const TOUCH_MIN_HEIGHT_FRAC = 0.5;
+
+/**
+ * Does a point touch a standing figure? dx, dz: the point minus the figure's feet, horizontally;
+ * y: the point's height above the floor. Inside its body from the hips up: within TOUCH_RADIUS_CM of
+ * its axis (a little inside its 45 x 28 cm footprint) and between TOUCH_MIN_HEIGHT_FRAC of its
+ * height and the top of its head.
+ */
+export function touchesFigure(dx: number, dz: number, y: number, heightCm: number): boolean {
+  if (!(heightCm > 0)) return false;
+  if (dx * dx + dz * dz >= TOUCH_RADIUS_CM * TOUCH_RADIUS_CM) return false;
+  return y >= TOUCH_MIN_HEIGHT_FRAC * heightCm && y <= heightCm;
 }

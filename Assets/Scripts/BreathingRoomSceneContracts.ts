@@ -107,6 +107,8 @@ export interface BreathingRoomSnapshot {
   wavesStarted: number; // 6 per m² crowd-wave pushes since the level was shown
   waving: boolean; // a push is crossing the crowd now
   heartbeat: number; // heartbeat loop volume now (0 at 1-2 per m², in the eye test and summary)
+  touched: number; // feel: people the user's hands are touching now (their heads lit)
+  touches: number; // feel: touches since this crowd was shown
   eyeRound: number; // 1-based round number in eyeTest/summary; 0 in feel
   eyeRoundCount: number;
   eyeDensity: number; // current round density; 0 in feel

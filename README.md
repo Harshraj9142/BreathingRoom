@@ -23,7 +23,7 @@ is nowhere to step. Then a five-round eye test asks you to judge a crowd 3 m awa
 1. Open `BreathingRoom.esproj` in Lens Studio 5.25.1 and use the Preview panel (Spectacles).
 2. Pinch **Begin**. You stand in a crowd at 1 per m².
 3. Pinch **More people** three times: 2, 4, then 6 per m². Wait about 7 seconds at 6 to see a slight
-   push run through the crowd.
+   push run through the crowd. Reach out with an open hand: anyone your hand goes into lights up.
 4. Pinch **Test my eye** and answer five rounds with **Safe**, **Rising** or **Danger**.
 5. The summary shows your score, each round, and your best score on this device.
 
@@ -50,6 +50,12 @@ is nowhere to step. Then a five-round eye test asks you to judge a crowd 3 m awa
   around freely; at 6 per m² there is no room left to turn.
 - **6 per m².** The card turns red and pulses once. After a few seconds a sideways push crosses the
   crowd, each person leaning as it passes, and it comes again after every 12-second pause.
+- **Reach out.** Put your hand out in the crowd and whoever it goes into lights up in the level
+  colour with a soft tick, then fades back a moment after your hand leaves. At 6 per m² an arm
+  stretched to the second row passes through the person in front too, so two people light at once.
+
+![Reaching into the crowd at 6 per m²: the two people the arm passes through light up](devpost/captures/touch-6-per-m2.png)
+
 - **Eye test.** You stand behind a line on the floor; a crowd stands 3 m ahead. After you answer,
   one square metre lights up and its heads light one by one, each with a number over it (1, 2,
   3 ...), so you see how to count. Then the card gives the true density.
@@ -93,6 +99,10 @@ for example); this Lens uses Still's figures throughout so that the cards agree 
 - **The push at 6 per m²** (`BreathingRoomCrowdMotion.ts`): a smooth bump travels at 140 cm/s; each
   person leans at most 5°, and less if a lean would bring them inside the 25 cm clearance (the lean
   is held to the chord the slack allows).
+- **Touch** (`BreathingRoomCrowdController.ts`, `touchesFigure` in `BreathingRoomGeometry.ts`): the
+  index and middle fingertips and the middle knuckle of each tracked hand (InteractionKit
+  `HandInputData`) are tested against the people within 130 cm: inside a 20 cm radius of their
+  axis, between half and full height. A pinching hand is pressing a button, so it is skipped.
 - **UI**: UIKit 4.0 and InteractionKit 4.0, built in TypeScript (`*UI.ts`, `UIKitHelpers.ts`).
   Light text on faint plates, because dark colours are see-through on Spectacles.
 - **Best score**: one number per round count in persistent storage. Nothing about the user is
@@ -100,29 +110,30 @@ for example); this Lens uses Still's figures throughout so that the cards agree 
 
 ## Tests
 
-- `npm test`: 51 Node tests of the pure modules (layout counts, clearance, the lean limit, the mesh
-  budget, winding and footprint, the step-in and idle-turn motion, the state machine and every
+- `npm test`: 52 Node tests of the pure modules (layout counts, clearance, the lean limit, the mesh
+  budget, winding and footprint, the step-in and idle-turn motion, the touch test, the state machine and every
   on-screen string).
 - LEAF, in Lens Studio's LEAF panel: five scenarios, one per done criterion in
   `devpost/design-brief.md`. They pinch the real buttons and read the live scene: the count square
   holds the right number at every level, no figure comes inside 25 cm of the eyes (28.7 cm measured
-  at worst, during the push), the eye test lights the right heads and numbers them 1 to n, the
-  summary shows every round,
-  and Start again leaves no figure behind.
+  at worst, during the push), a simulated hand reaching into someone lights them and they go dark
+  when it leaves, the eye test lights the right heads and numbers them 1 to n, the summary shows
+  every round, and Start again leaves no figure behind.
 
 ## How it was made with Claude
 
 1. `plan-lens` turned the answers in `devpost/plan-lens-answers.md` into `devpost/design-brief.md`.
 2. CLAD built the Lens from that brief through the Lens Studio MCP server: scene, scripts, UI and
    LEAF tests.
-3. Later passes (realistic people, the push, the intro, the review chips) were driven from Claude
+3. Later passes (realistic people, the push, the intro, the review chips, the heartbeat, touch) were driven from Claude
    Code through the same MCP tools: recompile, run the preview, pinch buttons, capture the screen,
    run LEAF. `devpost/build-notes.md` is the log of each pass and what it fixed.
 
 ## Privacy and safety
 
 - The crowd is virtual. The Lens never uses the camera to sense, count, recognise or record real
-  people.
+  people. Hand positions are only compared with the virtual people, frame by frame, and never
+  stored.
 - No disaster images, no victims. The wording stays sober and every figure is sourced.
 
 ## Known limitations

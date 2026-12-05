@@ -4,11 +4,15 @@
 // Also checks the veil: the card window passes through some figures, never all, so the card in
 // front stays readable. Then the crowd wave: a push runs across the crowd, the card names it with
 // its source, and the leaning people (measured from their live tilt) stay 25 cm from the eyes.
+// Last, touch: the simulated right hand reaches into the nearest person ahead, who lights up, and
+// goes dark again once the hand is gone.
 
 import {DefaultLeafInteractor} from "Leaf.lspkg/Interactors/interactor/DefaultLeafInteractor"
+import {LeafHandInteractor} from "Leaf.lspkg/Interactors/interactor/LeafTwoHandInteractor"
+import {HandInputData} from "InteractionKit.lspkg/Providers/HandInputData/HandInputData"
 import {Scenario} from "Leaf.lspkg/Scenarios/scenario/Scenario"
 import {expect} from "Leaf.lspkg/Utils/common/Expect"
-import {sleep} from "Leaf.lspkg/Utils/common/Utils"
+import {findSceneObjectByName, sleep} from "Leaf.lspkg/Utils/common/Utils"
 import {CLEARANCE_MIN_CM} from "../Scripts/BreathingRoomGeometry"
 import {LEVELS} from "../Scripts/CrowdLayout"
 import {WAVE_LINE, WAVE_SOURCE} from "../Scripts/BreathingRoomState"
@@ -16,6 +20,7 @@ import {
   begin,
   enabledChildren,
   enabledFigures,
+  eyeInLayout,
   main,
   measuredMinClearanceCm,
   press,
@@ -100,5 +105,40 @@ export class BreathingRoomDone2Scenario extends Scenario {
     expect(maxLean > (1 * Math.PI) / 180).toBe(true)
     expect(worstSnap >= CLEARANCE_MIN_CM).toBe(true)
     expect(worstLive >= CLEARANCE_MIN_CM).toBe(true)
+
+    // Touch: reach forward into someone ahead, the way an arm goes out: just below the gaze (about
+    // 15° down), where the simulated hand is in view and so tracked. The nearest person whose
+    // touch zone (half to full height) holds that point.
+    await waitFor((x) => !x.waving, "the wave to pass", 15000)
+    const eye = eyeInLayout()
+    const stage = findSceneObjectByName("BreathingRoomStage").getTransform()
+    const scaleY = stage.getWorldScale().y
+    let pick: {name: string; d: number; y: number} | null = null
+    for (const f of enabledFigures()) {
+      const ahead = f.z - eye.z
+      if (ahead <= 0 || Math.abs(f.x - eye.x) > 0.25 * ahead) continue
+      const d = Math.sqrt((f.x - eye.x) * (f.x - eye.x) + ahead * ahead)
+      const y = eye.y - d * Math.tan((15 * Math.PI) / 180) // height in layout cm, feet at 0
+      if (y < 0.6 * f.heightCm || y > 0.95 * f.heightCm) continue
+      if (!pick || d < pick.d) pick = {name: f.name, d, y}
+    }
+    expect(pick !== null).toBe(true)
+    const feet = findSceneObjectByName(pick.name).getTransform().getWorldPosition()
+    const up = stage.getWorldRotation().multiplyVec3(vec3.up())
+    const target = feet.add(up.uniformScale(pick.y * scaleY))
+    const before = snap().touches
+    const right = LeafHandInteractor.get("right")
+    await right.hand.setPosition(target, 400)
+    await sleep(300)
+    const tracked = HandInputData.getInstance().getHand("right")
+    print(
+      "[LEAF] Done2 touch: " + pick.name + " at " + pick.d.toFixed(0) + " cm, hand at " + pick.y.toFixed(0) +
+        " cm, hand tracked " + tracked.isTracked()
+    )
+    s = await waitFor((x) => x.touched > 0, "a touch", 3000)
+    expect(s.touches > before).toBe(true)
+    await right.hand.hide(400)
+    s = await waitFor((x) => x.touched === 0, "the touch to end", 3000)
+    expect(s.touched).toBe(0)
   }
 }

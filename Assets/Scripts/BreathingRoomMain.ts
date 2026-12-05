@@ -261,6 +261,7 @@ export class BreathingRoomMain extends BaseScriptComponent {
     this.feelLayout = null;
     this.feelCell = null;
     this.crowd.setCardVeil(null);
+    this.crowd.setTouch(false, null, null);
     this.floor.hideCountSquare();
     this.audio.stopMurmur();
     this.levelCard.showIntro(INTRO_TITLE, INTRO_LINE, INTRO_STAY, INTRO_SOURCE, this.calmColor);
@@ -306,6 +307,8 @@ export class BreathingRoomMain extends BaseScriptComponent {
     this.levelCard.setFeelButtons(this.state.canFewer(), this.state.canMore(), this.state.canTestEye());
     this.levelCard.setDensityScale(LEVELS.map((l) => String(l.density)), this.state.levelIndex, spacePerPersonM2(d));
     if (level.tone === "danger") this.levelCard.pulseAccent();
+    // Reach out: anyone your hand reaches into lights up in the level colour, with a soft tick.
+    this.crowd.setTouch(true, color, () => this.audio.playTick());
     // After showLevel: coming back from the eye test, the card only returns to its feel pose there.
     this.crowd.setCardVeil(this.cardVeil(eye)); // ghost the people between the eyes and the card
 
@@ -325,6 +328,7 @@ export class BreathingRoomMain extends BaseScriptComponent {
     this.feelLayout = null;
     this.feelCell = null;
     this.crowd.setCardVeil(null); // the judged crowd is never veiled
+    this.crowd.setTouch(false, null, null); // the judged crowd stands 3 m away; heads light only in the reveal
     this.audio.setMurmurEyeTest(); // fixed volume: the sound must not give the answer away
     this.eyeTestAnswers.setVisible(true);
     this.answersVisible = true;
@@ -523,6 +527,8 @@ export class BreathingRoomMain extends BaseScriptComponent {
       wavesStarted: ready ? this.crowd.waveCount() : 0,
       waving: ready && this.crowd.isWaving(),
       heartbeat: ready ? this.audio.heartbeatVolume() : 0,
+      touched: ready ? this.crowd.touchedCount() : 0,
+      touches: ready ? this.crowd.touchCount() : 0,
       eyeRound: inFeel ? 0 : s.round + 1,
       eyeRoundCount: s.roundCount,
       eyeDensity: inFeel ? 0 : s.roundDensity(),
