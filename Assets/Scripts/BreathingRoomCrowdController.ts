@@ -1,0 +1,442 @@
+// BreathingRoomCrowdController.ts
+// Owns: the virtual-figure pool under "CrowdFigures" (created lazily, cap MAX_FIGURES), applying a
+// Layout (new set fills far->near while the old set leaves near->far), idle sway, depth-cue bands,
+// the 48 shared material variants (3 bands x 8 fade steps x head lit/unlit), head highlight, and
+// live-transform measurements (countInside, measureMinClearanceCm) for LEAF.
+// @inputs: figureMaterial, rimColor, headColor, fillAlpha, fillInMs, riseCm, swayAmpCm.
+// Must not: choose positions (they come only from the Layout it is given), clone a material per
+// figure, add colliders, touch sibling components in onAwake, or count / recognise / track real
+// people. The crowd is virtual. Display is additive: light colours only, fill alpha <= 0.15.
+// size reason: one pool shared by eight public methods, the per-frame fill/leave/sway animation
+// and the 48-variant material cache; splitting it would spread the pool state across files.
+
+import { Layout, Body, fillOrder } from "./CrowdLayout";
+import { FIGURE, Pt, Eye, fromStageLocal, figureClearanceCm } from "./BreathingRoomGeometry";
+import { clamp01, fillDelaysMs, fadeLevel, riseOffsetCm, swayCm, hash01 } from "./BreathingRoomCrowdMotion";
+import { getFigureMesh } from "./BreathingRoomFigureMesh";
+import { figureName, MAX_FIGURES, FIGURE_HEAD_START_Y } from "./BreathingRoomSceneContracts";
+
+const TAG = "[BreathingRoomCrowdController]";
+const STEPS = 8; // fade steps 1..8 (0 = hidden)
+const BANDS = 3;
+const BAND_BRIGHTNESS = [1.0, 0.85, 0.7]; // near, middle, far
+const SWAY_PER_FRAME = 80;
+const ITEM_MS_CAP = 300;
+
+const FREE = 0;
+const FILLING = 1; // includes waiting for its delay (invisible until then)
+const SETTLED = 2;
+const LEAVING = 3; // includes waiting for its delay (held at fromT until then)
+
+interface Fig {
+  so: SceneObject;
+  tr: Transform;
+  rmv: RenderMeshVisual;
+  poolIndex: number;
+  state: number;
+  startSec: number; // when its fill / leave animation starts (getTime seconds)
+  fromT: number; // leaving: visibility (0..1) the leave starts from
+  x: number; // rest position, layout frame
+  z: number;
+  band: number;
+  lit: boolean;
+  level: number; // fade level currently shown, 0..STEPS
+  matIdx: number; // variant currently assigned, -1 none
+  phase: number;
+  period: number;
+}
+
+@component
+export class BreathingRoomCrowdController extends BaseScriptComponent {
+  @input
+  @allowUndefined
+  @hint("Assets/Materials/BreathingRoomFigure.mat: fresnel graph with params rimColor, headColor, fillAlpha, opacity, brightness, headStartY")
+  figureMaterial: Material;
+
+  @input
+  @widget(new ColorWidget())
+  rimColor: vec3 = new vec3(0.749, 0.937, 1.0); // #BFEFFF
+
+  @input
+  @widget(new ColorWidget())
+  headColor: vec3 = new vec3(0.902, 0.973, 1.0); // #E6F8FF
+
+  @input
+  @widget(new SliderWidget(0, 0.15, 0.01))
+  fillAlpha: number = 0.15;
+
+  @input
+  @widget(new SliderWidget(300, 2000, 50))
+  fillInMs: number = 900;
+
+  @input
+  @widget(new SliderWidget(0, 20, 1))
+  riseCm: number = 10;
+
+  @input
+  @widget(new SliderWidget(0, 3, 0.1))
+  swayAmpCm: number = 1;
+
+  private pool: Fig[] = [];
+  private free: Fig[] = [];
+  private active: Fig[] = [];
+  private leaving: Fig[] = [];
+  private byBody: Array<Fig | null> = [];
+  private layout: Layout | null = null;
+  private lastUser: Pt = { x: 0, z: 0 };
+  private pendingIn = 0;
+  private swayCursor = 0;
+
+  private variants: Material[] = [];
+  private variantsBuilt = false;
+  private currentLit: vec4 | null = null;
+  private litRgb: vec3 | null = null;
+  private mesh: RenderMesh | null = null;
+  private meshTried = false;
+  private paramWarned = false;
+
+  onAwake(): void {
+    if (!this.figureMaterial) {
+      print(
+        TAG + " ERROR: figureMaterial is not wired (expected Assets/Materials/BreathingRoomFigure.mat). " +
+          "Running logic-only: figures get transforms and measurements work, but nothing renders.",
+      );
+    }
+    this.createEvent("UpdateEvent").bind(() => this.onUpdate());
+  }
+
+  // ---- Public API (Main and the eye-test controller) ----
+
+  showCrowd(layout: Layout, heights: number[], user: Pt): void {
+    if (!this.variantsBuilt) this.buildVariants();
+    const now = getTime();
+    this.startLeaving(this.active, user, now);
+
+    const n = layout.bodies.length;
+    this.active = [];
+    this.byBody = new Array<Fig | null>(n).fill(null);
+    this.layout = layout;
+    this.lastUser = { x: user.x, z: user.z };
+    this.pendingIn = 0;
+    this.swayCursor = 0;
+
+    const index = new Map<Body, number>();
+    for (let j = 0; j < n; j++) index.set(layout.bodies[j], j);
+    const order = fillOrder(layout, user.x, user.z); // far -> near
+
+    // Leaving figures still hold pool slots; if the cap bites, drop the farthest bodies.
+    const room = Math.max(0, MAX_FIGURES - this.leaving.length);
+    const skip = Math.max(0, order.length - room);
+    if (skip > 0) {
+      print(TAG + " WARNING: figure pool cap " + MAX_FIGURES + " reached; skipping the " + skip +
+        " farthest of " + order.length + " bodies.");
+    }
+    const delays = fillDelaysMs(order.length - skip, this.fillInMs, this.itemMs());
+
+    for (let r = skip; r < order.length; r++) {
+      const body = order[r];
+      const j = index.get(body);
+      if (j === undefined) continue;
+      const f = this.acquire();
+      if (!f) break;
+      const h = heights[j];
+      const heightCm = typeof h === "number" && isFinite(h) && h > 0 ? h : body.heightCm;
+      const dist = Math.hypot(body.x - user.x, body.z - user.z);
+      f.x = body.x;
+      f.z = body.z;
+      f.band = dist < 150 ? 0 : dist < 300 ? 1 : 2;
+      f.lit = false;
+      f.state = FILLING;
+      f.fromT = 0;
+      f.startSec = now + (delays[r - skip] || 0) / 1000;
+      f.matIdx = -1;
+      f.tr.setLocalRotation(quat.angleAxis((body.yawDeg * Math.PI) / 180, vec3.up()));
+      f.tr.setLocalScale(new vec3(1, heightCm / FIGURE.baseHeightCm, 1));
+      this.pose(f, 0, now); // sunk and invisible until its delay passes
+      f.so.enabled = true;
+      this.active.push(f);
+      this.byBody[j] = f;
+      this.pendingIn++;
+    }
+  }
+
+  clearCrowd(animate: boolean): void {
+    if (animate) {
+      this.startLeaving(this.active, this.lastUser, getTime());
+    } else {
+      for (const f of this.active) this.release(f);
+      for (const f of this.leaving) this.release(f);
+      this.leaving = [];
+    }
+    this.active = [];
+    this.byBody = [];
+    this.layout = null;
+    this.pendingIn = 0;
+    this.swayCursor = 0;
+  }
+
+  setHeadLit(bodyIndex: number, color: vec4 | null): void {
+    if (!this.layout || bodyIndex < 0 || bodyIndex >= this.byBody.length) return;
+    const f = this.byBody[bodyIndex];
+    if (!f || f.state === FREE) return;
+    if (color) {
+      this.useLitColor(color);
+      f.lit = true;
+    } else {
+      f.lit = false;
+    }
+    this.setLevel(f, f.level, true);
+  }
+
+  isSettled(): boolean {
+    return this.pendingIn === 0 && this.leaving.length === 0;
+  }
+
+  activeCount(): number {
+    return this.active.length;
+  }
+
+  leavingCount(): number {
+    return this.leaving.length;
+  }
+
+  // Active (not leaving) figures whose LIVE transform stands inside the square (layout frame).
+  countInside(centerX: number, centerZ: number, sizeCm: number): number {
+    const half = sizeCm / 2;
+    let count = 0;
+    for (const f of this.active) {
+      const p = f.tr.getLocalPosition();
+      const q = fromStageLocal(p.x, p.z);
+      if (Math.abs(q.x - centerX) < half && Math.abs(q.z - centerZ) < half) count++;
+    }
+    return count;
+  }
+
+  // Minimum eye clearance over every enabled figure (active and leaving), from live transforms.
+  measureMinClearanceCm(eye: Eye): number {
+    let best = Infinity;
+    const sets = [this.active, this.leaving];
+    for (const set of sets) {
+      for (const f of set) {
+        if (!f.so.enabled) continue;
+        const p = f.tr.getLocalPosition();
+        const heightCm = f.tr.getLocalScale().y * FIGURE.baseHeightCm;
+        const c = figureClearanceCm(eye, fromStageLocal(p.x, p.z), heightCm);
+        if (c < best) best = c;
+      }
+    }
+    return isFinite(best) ? best : 9999;
+  }
+
+  // ---- Animation ----
+
+  private onUpdate(): void {
+    if (this.pendingIn === 0 && this.leaving.length === 0 && this.active.length === 0) return;
+    const now = getTime();
+    const itemSec = this.itemMs() / 1000;
+
+    if (this.pendingIn > 0) {
+      for (const f of this.active) {
+        if (f.state !== FILLING) continue;
+        const u = this.progress(now, f.startSec, itemSec);
+        this.pose(f, u, now);
+        if (u >= 1) {
+          f.state = SETTLED;
+          this.pendingIn--;
+        }
+      }
+    }
+
+    for (let i = this.leaving.length - 1; i >= 0; i--) {
+      const f = this.leaving[i];
+      const u = this.progress(now, f.startSec, itemSec);
+      if (u >= 1) {
+        this.release(f);
+        this.leaving[i] = this.leaving[this.leaving.length - 1];
+        this.leaving.pop();
+        continue;
+      }
+      this.pose(f, f.fromT * (1 - u), now);
+    }
+
+    const n = this.active.length;
+    if (n > 0 && this.swayAmpCm > 0) {
+      const k = Math.min(n, SWAY_PER_FRAME);
+      for (let c = 0; c < k; c++) {
+        if (this.swayCursor >= n) this.swayCursor = 0;
+        const f = this.active[this.swayCursor++];
+        if (f.state === SETTLED) this.place(f, 0, now);
+      }
+    }
+  }
+
+  // Old set leaves near->far from `user`; figures that never became visible go straight back.
+  private startLeaving(figs: Fig[], user: Pt, now: number): void {
+    if (figs.length === 0) return;
+    const itemSec = this.itemMs() / 1000;
+    const keep: Fig[] = [];
+    for (const f of figs) {
+      f.lit = false;
+      const t = f.state === FILLING ? this.progress(now, f.startSec, itemSec) : 1;
+      if (t <= 0) {
+        this.release(f);
+        continue;
+      }
+      f.fromT = t;
+      keep.push(f);
+    }
+    const d2 = (f: Fig) => (f.x - user.x) * (f.x - user.x) + (f.z - user.z) * (f.z - user.z);
+    keep.sort((a, b) => d2(a) - d2(b));
+    const delays = fillDelaysMs(keep.length, this.fillInMs, this.itemMs());
+    for (let i = 0; i < keep.length; i++) {
+      const f = keep[i];
+      f.state = LEAVING;
+      f.startSec = now + (delays[i] || 0) / 1000;
+      this.setLevel(f, fadeLevel(f.fromT, STEPS), true); // drop any head highlight at once
+      this.leaving.push(f);
+    }
+  }
+
+  private progress(now: number, startSec: number, itemSec: number): number {
+    if (now < startSec) return 0;
+    return itemSec > 0 ? clamp01((now - startSec) / itemSec) : 1;
+  }
+
+  private itemMs(): number {
+    return Math.min(ITEM_MS_CAP, this.fillInMs / 3);
+  }
+
+  // t01: 0 = hidden and sunk, 1 = fully shown at rest.
+  private pose(f: Fig, t01: number, now: number): void {
+    this.place(f, riseOffsetCm(t01, this.riseCm), now);
+    this.setLevel(f, fadeLevel(t01, STEPS), false);
+  }
+
+  private place(f: Fig, riseY: number, now: number): void {
+    const s = swayCm(now, f.phase, f.period, this.swayAmpCm);
+    f.tr.setLocalPosition(new vec3(f.x + s.dx, riseY, -(f.z + s.dz)));
+  }
+
+  private setLevel(f: Fig, level: number, force: boolean): void {
+    f.level = level;
+    const canRender = this.variants.length > 0 && this.mesh !== null;
+    if (level <= 0 || !canRender) {
+      if (f.rmv.enabled) f.rmv.enabled = false;
+      return;
+    }
+    const idx = ((f.band * STEPS) + (level - 1)) * 2 + (f.lit ? 1 : 0);
+    if (force || idx !== f.matIdx) {
+      f.rmv.mainMaterial = this.variants[idx];
+      f.matIdx = idx;
+    }
+    if (!f.rmv.enabled) f.rmv.enabled = true;
+  }
+
+  // ---- Pool ----
+
+  private acquire(): Fig | null {
+    const f = this.free.pop();
+    if (f) return f;
+    return this.createFigure();
+  }
+
+  private release(f: Fig): void {
+    f.state = FREE;
+    f.lit = false;
+    f.level = 0;
+    f.matIdx = -1;
+    f.rmv.enabled = false;
+    f.so.enabled = false;
+    this.free.push(f);
+  }
+
+  private createFigure(): Fig | null {
+    if (this.pool.length >= MAX_FIGURES) return null;
+    const i = this.pool.length;
+    const so = global.scene.createSceneObject(figureName(i));
+    so.setParent(this.getSceneObject());
+    const rmv = so.createComponent("Component.RenderMeshVisual") as RenderMeshVisual;
+    const mesh = this.figureMesh();
+    if (mesh) rmv.mesh = mesh;
+    rmv.enabled = false;
+    const f: Fig = {
+      so,
+      tr: so.getTransform(),
+      rmv,
+      poolIndex: i,
+      state: FREE,
+      startSec: 0,
+      fromT: 0,
+      x: 0,
+      z: 0,
+      band: 2,
+      lit: false,
+      level: 0,
+      matIdx: -1,
+      phase: hash01(i),
+      period: 3 + 2 * hash01(i + 7919),
+    };
+    this.pool.push(f);
+    return f;
+  }
+
+  private figureMesh(): RenderMesh | null {
+    if (!this.meshTried) {
+      this.meshTried = true;
+      try {
+        this.mesh = getFigureMesh();
+      } catch (e) {
+        print(TAG + " ERROR: getFigureMesh() failed (" + e + "). Running logic-only.");
+        this.mesh = null;
+      }
+    }
+    return this.mesh;
+  }
+
+  // ---- Shared material variants ----
+
+  private buildVariants(): void {
+    this.variantsBuilt = true;
+    if (!this.litRgb) this.litRgb = this.headColor;
+    if (!this.figureMaterial) return; // error already printed in onAwake
+    const fill = Math.min(0.15, this.fillAlpha);
+    for (let band = 0; band < BANDS; band++) {
+      for (let fade = 1; fade <= STEPS; fade++) {
+        for (let lit = 0; lit < 2; lit++) {
+          const m = this.figureMaterial.clone();
+          const p = m.mainPass;
+          this.setParam(p, "rimColor", this.rimColor);
+          this.setParam(p, "headColor", lit ? this.litRgb : this.headColor);
+          this.setParam(p, "fillAlpha", fill);
+          this.setParam(p, "opacity", fade / STEPS);
+          this.setParam(p, "brightness", BAND_BRIGHTNESS[band]);
+          this.setParam(p, "headStartY", FIGURE_HEAD_START_Y);
+          this.variants.push(m); // index = (band * 8 + (fade - 1)) * 2 + lit
+        }
+      }
+    }
+  }
+
+  private useLitColor(color: vec4): void {
+    const c = this.currentLit;
+    const eps = 1e-4;
+    if (c && Math.abs(c.x - color.x) < eps && Math.abs(c.y - color.y) < eps &&
+      Math.abs(c.z - color.z) < eps && Math.abs(c.w - color.w) < eps) return;
+    this.currentLit = new vec4(color.x, color.y, color.z, color.w);
+    this.litRgb = new vec3(color.x, color.y, color.z);
+    for (let i = 1; i < this.variants.length; i += 2) {
+      this.setParam(this.variants[i].mainPass, "headColor", this.litRgb);
+    }
+  }
+
+  private setParam(pass: Pass, name: string, value: any): void {
+    try {
+      (pass as any)[name] = value;
+    } catch (e) {
+      if (!this.paramWarned) {
+        this.paramWarned = true;
+        print(TAG + " WARNING: figure material has no param '" + name + "' (" + e + ").");
+      }
+    }
+  }
+}

@@ -1,0 +1,157 @@
+// BreathingRoomState: the pure Breathing Room state machine (mode, Feel level, eye-test rounds,
+// answers, score) plus all card text formatting and the sourced string constants.
+// Pure module: runs in Lens Studio and under `node --test`. No Lens globals, no decorators, no
+// imports except "./CrowdLayout". It must not touch the scene, play audio or read time; it must
+// not invent figures: every number and source on a card comes from LEVELS or the constants below.
+// The crowd is virtual; nothing here senses, counts or follows real people.
+
+import { LEVELS, correctAnswer, quizRounds } from "./CrowdLayout";
+import type { Level, Tone, Answer } from "./CrowdLayout";
+
+export type Mode = "feel" | "eyeTest" | "summary";
+export type Phase = "asking" | "revealing" | "revealed";
+
+export const EYE_PROMPT = "How dense is the crowd ahead?";
+export const EYE_BANDS_SOURCE = "Source: G. Keith Still";
+export const SUMMARY_TIP = "Count the heads in one square metre.";
+export const SUMMARY_RULE = "Above 4 per m²: stop people coming in.";
+export const SUMMARY_SOURCE = "Source: G. Keith Still";
+
+// 5 per m² upper limit (PLAN.md section 9).
+const DANGER_SOURCE = "Source: G. Keith Still";
+
+export function numberText(d: number): string {
+  return `${d} / m²`;
+}
+
+/** i is 1-based: roundText(5, 5) === "Round 5 of 5". */
+export function roundText(i: number, n: number): string {
+  return `Round ${i} of ${n}`;
+}
+
+export function verdictHeadline(correct: boolean): string {
+  return correct ? "Right" : "Not quite";
+}
+
+export function verdictDetail(d: number): string {
+  return `That was ${d} per m²: ${correctAnswer(d)}.`;
+}
+
+export function scoreText(score: number, n: number): string {
+  return `${score} of ${n} right`;
+}
+
+export function sourceForTone(t: Tone): string {
+  if (t === "calm") return LEVELS[1].source;
+  if (t === "rising") return LEVELS[2].source;
+  return DANGER_SOURCE;
+}
+
+/** Math.round(n) clamped to 3..6, the same clamp quizRounds applies; non-finite -> 5. */
+export function clampRoundCount(n: number): number {
+  if (!Number.isFinite(n)) return 5;
+  return Math.min(6, Math.max(3, Math.round(n)));
+}
+
+export class BreathingRoomState {
+  private _roundCount: number = 5;
+  private _mode: Mode = "feel";
+  private _levelIndex: number = 0;
+  private _rounds: number[] = [];
+  private _round: number = 0;
+  private _score: number = 0;
+  private _phase: Phase = "asking";
+  private _lastCorrect: boolean | null = null;
+
+  constructor(roundCount: number) {
+    this._roundCount = clampRoundCount(roundCount);
+    this.reset();
+  }
+
+  reset(): void {
+    this._mode = "feel";
+    this._levelIndex = 0;
+    this._rounds = [];
+    this._round = 0;
+    this._score = 0;
+    this._phase = "asking";
+    this._lastCorrect = null;
+  }
+
+  get mode(): Mode { return this._mode; }
+  get levelIndex(): number { return this._levelIndex; }
+  get round(): number { return this._round; }
+  get roundCount(): number { return this._roundCount; }
+  get rounds(): number[] { return this._rounds.slice(); }
+  get phase(): Phase { return this._phase; }
+  get score(): number { return this._score; }
+  get lastCorrect(): boolean | null { return this._lastCorrect; }
+
+  level(): Level {
+    return LEVELS[this._levelIndex];
+  }
+
+  canMore(): boolean {
+    return this._mode === "feel" && this._levelIndex < LEVELS.length - 1;
+  }
+
+  canFewer(): boolean {
+    return this._mode === "feel" && this._levelIndex > 0;
+  }
+
+  canTestEye(): boolean {
+    return this._mode === "feel" && this._levelIndex === LEVELS.length - 1;
+  }
+
+  more(): boolean {
+    if (!this.canMore()) return false;
+    this._levelIndex++;
+    return true;
+  }
+
+  fewer(): boolean {
+    if (!this.canFewer()) return false;
+    this._levelIndex--;
+    return true;
+  }
+
+  startEyeTest(seed: number): void {
+    this._mode = "eyeTest";
+    this._rounds = quizRounds(seed, this._roundCount);
+    this._round = 0;
+    this._score = 0;
+    this._phase = "asking";
+    this._lastCorrect = null;
+  }
+
+  roundDensity(): number {
+    if (this._mode === "feel" || this._rounds.length === 0) return 0;
+    if (this._mode === "summary") return this._rounds[this._rounds.length - 1];
+    return this._rounds[this._round];
+  }
+
+  answer(a: Answer): { correct: boolean; density: number } | null {
+    if (this._mode !== "eyeTest" || this._phase !== "asking") return null;
+    const density = this.roundDensity();
+    const correct = correctAnswer(density) === a;
+    this._score += correct ? 1 : 0;
+    this._lastCorrect = correct;
+    this._phase = "revealing";
+    return { correct, density };
+  }
+
+  finishReveal(): void {
+    if (this._phase === "revealing") this._phase = "revealed";
+  }
+
+  next(): Mode {
+    if (this._mode !== "eyeTest" || this._phase !== "revealed") return this._mode;
+    if (this._round + 1 < this._rounds.length) {
+      this._round++;
+      this._phase = "asking";
+    } else {
+      this._mode = "summary";
+    }
+    return this._mode;
+  }
+}

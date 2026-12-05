@@ -1,0 +1,445 @@
+// BreathingRoomMain.ts
+// Owns: the stage anchor (the floor frame under the user), the current Feel layout and count cell,
+// the mode transitions (feel -> eyeTest -> summary, Start again from anywhere), the UI event wiring,
+// pushing view state into the three passive UI modules, and the LEAF surface
+// (static current + getTestSnapshot()).
+// @inputs: settings (eyeHeightCm, patchSizeM, tone colours, roundCount, debugColliders) and
+// references (cameraObject, stageRoot, crowd, floor, audio, eyeTest, levelCard, eyeTestAnswers,
+// summaryCard), all wired by the bootstrap step.
+// Must not: place figures itself (CrowdLayout through BreathingRoomGeometry only), create Text or
+// UIKit elements (the *UI.ts modules do), call into sibling components from onAwake (OnStartEvent
+// handler only), or show any number without its source (State / LEVELS strings only).
+// The crowd is virtual: nothing here senses, counts, recognises or records real people.
+// Size reason: about 440 lines because 9 wired references, the three-mode flow and the 24-field
+// LEAF snapshot share one state object; the maths and all placement live in the pure modules.
+
+import { Answer, CELL_CM, Layout, Tone, bodiesInCell, buildLayout, toneFor } from "./CrowdLayout";
+import {
+  BreathingRoomState,
+  EYE_BANDS_SOURCE,
+  EYE_PROMPT,
+  SUMMARY_RULE,
+  SUMMARY_SOURCE,
+  SUMMARY_TIP,
+  numberText,
+  roundText,
+  scoreText,
+  sourceForTone,
+  verdictDetail,
+  verdictHeadline,
+} from "./BreathingRoomState";
+import {
+  CountCell,
+  Eye,
+  Pt,
+  capHeights,
+  countCell,
+  feelLayoutOptions,
+  fromStageLocal,
+  nearestTile,
+  tileRects,
+} from "./BreathingRoomGeometry";
+import { BreathingRoomSnapshot } from "./BreathingRoomSceneContracts";
+import { BreathingRoomCrowdController } from "./BreathingRoomCrowdController";
+import { BreathingRoomFloorGuides } from "./BreathingRoomFloorGuides";
+import { BreathingRoomAudioController } from "./BreathingRoomAudioController";
+import { BreathingRoomEyeTestController } from "./BreathingRoomEyeTestController";
+import { BreathingRoomLevelCardUI } from "./BreathingRoomLevelCardUI";
+import { BreathingRoomEyeTestAnswersUI } from "./BreathingRoomEyeTestAnswersUI";
+import { BreathingRoomSummaryCardUI } from "./BreathingRoomSummaryCardUI";
+
+const NO_FIGURE_CLEARANCE_CM = 9999;
+const ANCHOR_AFTER_FRAMES = 2; // the tracking pose is valid once the first frame has rendered
+
+@component
+export class BreathingRoomMain extends BaseScriptComponent {
+  // LEAF reads this: BreathingRoomMain.current.getTestSnapshot()
+  static current: BreathingRoomMain | null = null;
+
+  // ---- Settings ----
+  @input
+  @hint("Assumed eye height above the floor (cm). No floor sensing: the floor is camera Y minus this.")
+  @widget(new SliderWidget(140, 185, 1))
+  eyeHeightCm: number = 160;
+
+  @input
+  @hint("Feel-mode crowd patch (m). 6 m is about 215 figures at 6 per m²; use 5 if the preview drops frames.")
+  @widget(new SliderWidget(4, 6, 1))
+  patchSizeM: number = 6;
+
+  @input
+  @hint("Calm level colour, 1 to 2 per m² (#6CFFC4)")
+  @widget(new ColorWidget())
+  calmColor: vec4 = new vec4(0.424, 1.0, 0.769, 1.0);
+
+  @input
+  @hint("Rising level colour, 3 to 4 per m² (#FFC857)")
+  @widget(new ColorWidget())
+  risingColor: vec4 = new vec4(1.0, 0.784, 0.341, 1.0);
+
+  @input
+  @hint("Danger level colour, 5 to 6 per m² (#FF4D6D)")
+  @widget(new ColorWidget())
+  dangerColor: vec4 = new vec4(1.0, 0.302, 0.427, 1.0);
+
+  @input
+  @hint("Eye-test rounds")
+  @widget(new SliderWidget(3, 6, 1))
+  roundCount: number = 5;
+
+  @input
+  @hint("Wireframe every collider under the UI roots (takes effect on preview restart)")
+  debugColliders: boolean = false;
+
+  // ---- References (wired by the bootstrap) ----
+  @input
+  @hint("Camera Object (the user's head)")
+  cameraObject!: SceneObject;
+
+  @input
+  @hint("BreathingRoomStage: floor frame, re-posed under the user at start and on Start again")
+  stageRoot!: SceneObject;
+
+  @input
+  crowd!: BreathingRoomCrowdController;
+
+  @input
+  floor!: BreathingRoomFloorGuides;
+
+  @input
+  audio!: BreathingRoomAudioController;
+
+  @input
+  eyeTest!: BreathingRoomEyeTestController;
+
+  @input
+  levelCard!: BreathingRoomLevelCardUI;
+
+  @input
+  eyeTestAnswers!: BreathingRoomEyeTestAnswersUI;
+
+  @input
+  summaryCard!: BreathingRoomSummaryCardUI;
+
+  // ---- Own state ----
+  private state: BreathingRoomState = new BreathingRoomState(5);
+  private wired = false;
+  private started = false; // OnStartEvent ran: UI events subscribed
+  private anchored = false; // stage anchored and the first level applied
+  private framesSinceStart = 0;
+  private generation = 0; // bumps on Start again so a stale reveal callback is dropped
+  private sessionSeed = 1;
+  private feelLayout: Layout | null = null;
+  private feelCell: CountCell | null = null;
+  private cardVisible = false;
+  private answersVisible = false;
+  private summaryVisible = false;
+
+  onAwake(): void {
+    BreathingRoomMain.current = this;
+    this.state = new BreathingRoomState(this.roundCount);
+    this.wired = this.validateInputs();
+    if (!this.wired) return;
+    this.ensureAudioListener();
+    // Every call into a sibling component waits for OnStartEvent: they have not awoken yet.
+    this.createEvent("OnStartEvent").bind(() => this.onStart());
+    this.createEvent("UpdateEvent").bind(() => this.onUpdate());
+  }
+
+  // ---------------------------------------------------------------- lifecycle
+
+  private validateInputs(): boolean {
+    const missing: string[] = [];
+    if (!this.cameraObject) missing.push("cameraObject");
+    if (!this.stageRoot) missing.push("stageRoot");
+    if (!this.crowd) missing.push("crowd");
+    if (!this.floor) missing.push("floor");
+    if (!this.audio) missing.push("audio");
+    if (!this.eyeTest) missing.push("eyeTest");
+    if (!this.levelCard) missing.push("levelCard");
+    if (!this.eyeTestAnswers) missing.push("eyeTestAnswers");
+    if (!this.summaryCard) missing.push("summaryCard");
+    if (missing.length > 0) {
+      print("BreathingRoomMain: required @input not wired: " + missing.join(", ") + ". Check the bootstrap wiring.");
+      return false;
+    }
+    return true;
+  }
+
+  // Spatial murmur needs an Audio Listener on the camera. The camera is a SceneObject, not a
+  // sibling script, so adding a component here is onAwake-safe.
+  private ensureAudioListener(): void {
+    if (!this.cameraObject.getComponent("Component.AudioListenerComponent")) {
+      this.cameraObject.createComponent("Component.AudioListenerComponent");
+    }
+  }
+
+  private onStart(): void {
+    this.levelCard.onMorePeople.add(() => this.onMorePeople());
+    this.levelCard.onFewer.add(() => this.onFewer());
+    this.levelCard.onTestMyEye.add(() => this.onTestMyEye());
+    this.levelCard.onStartAgain.add(() => this.startAgain());
+    this.eyeTestAnswers.onAnswer.add((e) => this.onAnswer(e.answer));
+    this.eyeTestAnswers.onNext.add(() => this.onNext());
+    this.summaryCard.onStartAgain.add(() => this.startAgain());
+
+    // Nothing shows until the stage is anchored under the user (next frames).
+    this.levelCard.setVisible(false);
+    this.eyeTestAnswers.setVisible(false);
+    this.summaryCard.setVisible(false);
+    this.cardVisible = false;
+    this.answersVisible = false;
+    this.summaryVisible = false;
+
+    if (this.debugColliders) {
+      this.setColliderDebugAll(this.levelCard.getSceneObject(), true);
+      this.setColliderDebugAll(this.eyeTestAnswers.getSceneObject(), true);
+      this.setColliderDebugAll(this.summaryCard.getSceneObject(), true);
+    }
+    this.started = true;
+  }
+
+  private onUpdate(): void {
+    if (!this.started || this.anchored) return;
+    this.framesSinceStart++;
+    if (this.framesSinceStart >= ANCHOR_AFTER_FRAMES) this.startAgain();
+  }
+
+  // ---------------------------------------------------------------- flow
+
+  // Start again from anywhere: no figures left over, back to 1 per m² under the user's current pose.
+  startAgain(): void {
+    if (!this.started) return;
+    this.generation++;
+    this.eyeTest.end();
+    this.crowd.clearCrowd(false);
+    this.eyeTestAnswers.setVisible(false);
+    this.summaryCard.setVisible(false);
+    this.answersVisible = false;
+    this.summaryVisible = false;
+
+    this.anchorStage();
+    this.placeUi();
+    this.levelCard.setVisible(true);
+    this.cardVisible = true;
+
+    this.state.reset();
+    this.sessionSeed = this.makeSeed();
+    this.anchored = true;
+    this.applyFeel();
+  }
+
+  private onMorePeople(): void {
+    if (!this.anchored || this.state.mode !== "feel") return;
+    if (this.state.more()) this.applyFeel();
+  }
+
+  private onFewer(): void {
+    if (!this.anchored || this.state.mode !== "feel") return;
+    if (this.state.fewer()) this.applyFeel();
+  }
+
+  // Feel mode: re-lay the crowd around the user's current floor point at the current level.
+  private applyFeel(): void {
+    const level = this.state.level();
+    const d = level.density;
+    const eye = this.eyeInLayout();
+    const user: Pt = { x: eye.x, z: eye.z };
+    const patchCm = Math.min(6, Math.max(4, Math.round(this.patchSizeM))) * CELL_CM;
+
+    const layout = buildLayout(feelLayoutOptions(d, user, patchCm, this.sessionSeed + d));
+    const heights = capHeights(layout.bodies, eye); // keeps every figure >= 25 cm (+3 margin) from the eyes
+    this.crowd.showCrowd(layout, heights, user);
+
+    const cell = countCell(layout, user);
+    const tiles = tileRects(d, cell.centerX, cell.centerZ);
+    const color = this.toneColor(level.tone);
+    this.floor.showCountSquare(cell.centerX, cell.centerZ, tiles, nearestTile(tiles, user), color);
+    this.audio.setMurmurDensity(d);
+
+    this.levelCard.showLevel(numberText(d), level.line, level.source, color);
+    this.levelCard.setFeelButtons(this.state.canFewer(), this.state.canMore(), this.state.canTestEye());
+    if (level.tone === "danger") this.levelCard.pulseAccent();
+
+    this.feelLayout = layout;
+    this.feelCell = cell;
+  }
+
+  private onTestMyEye(): void {
+    if (!this.anchored || !this.state.canTestEye()) return;
+    this.state.startEyeTest(this.makeSeed());
+    this.feelLayout = null;
+    this.feelCell = null;
+    this.audio.setMurmurEyeTest(); // fixed volume: the sound must not give the answer away
+    this.eyeTestAnswers.setVisible(true);
+    this.answersVisible = true;
+    this.startRound();
+  }
+
+  private startRound(): void {
+    const round = this.state.round;
+    this.eyeTest.beginRound(this.state.roundDensity(), this.sessionSeed + 101 * (round + 1));
+    this.levelCard.showEyeTestPrompt(roundText(round + 1, this.state.roundCount), EYE_PROMPT, EYE_BANDS_SOURCE);
+    this.eyeTestAnswers.showAnswers();
+  }
+
+  private onAnswer(answer: Answer): void {
+    if (!this.anchored) return;
+    const result = this.state.answer(answer);
+    if (!result) return;
+    this.eyeTestAnswers.lockAnswers(answer);
+    const tone = toneFor(result.density);
+    const color = this.toneColor(tone);
+    const generation = this.generation;
+    // Feedback only after the answer: light the heads of one square metre, then the verdict.
+    this.eyeTest.reveal(color, () => {
+      if (generation !== this.generation || this.state.mode !== "eyeTest") return;
+      this.state.finishReveal();
+      this.levelCard.showEyeTestVerdict(
+        verdictHeadline(result.correct),
+        verdictDetail(result.density),
+        sourceForTone(tone),
+        color,
+      );
+      if (result.correct) this.audio.playRight();
+      else this.audio.playWrong();
+      this.eyeTestAnswers.showNext();
+    });
+  }
+
+  private onNext(): void {
+    if (this.state.mode !== "eyeTest" || this.state.phase !== "revealed") return;
+    const mode = this.state.next();
+    if (mode === "eyeTest") this.startRound();
+    else if (mode === "summary") this.showSummary();
+  }
+
+  private showSummary(): void {
+    this.eyeTest.end();
+    this.crowd.clearCrowd(true);
+    this.audio.stopMurmur();
+    this.levelCard.setVisible(false);
+    this.eyeTestAnswers.setVisible(false);
+    this.cardVisible = false;
+    this.answersVisible = false;
+    this.summaryCard.setVisible(true);
+    this.summaryVisible = true;
+    this.summaryCard.showSummary(
+      scoreText(this.state.score, this.state.roundCount),
+      SUMMARY_TIP,
+      SUMMARY_RULE,
+      SUMMARY_SOURCE,
+    );
+  }
+
+  // ---------------------------------------------------------------- space
+
+  // Stage origin on the assumed floor under the camera; local -Z = the camera's horizontal look.
+  private anchorStage(): void {
+    const eye = this.cameraObject.getTransform().getWorldPosition();
+    const fwd = this.horizontalForward();
+    const yaw = Math.atan2(-fwd.x, -fwd.z);
+    let rot = quat.angleAxis(yaw, vec3.up());
+    // Handedness self-check: local -Z must land on the look direction, else flip the yaw.
+    const probe = rot.multiplyVec3(new vec3(0, 0, -1));
+    if (probe.x * fwd.x + probe.z * fwd.z < 0.99) rot = quat.angleAxis(-yaw, vec3.up());
+    const t = this.stageRoot.getTransform();
+    t.setWorldRotation(rot);
+    t.setWorldPosition(new vec3(eye.x, eye.y - this.eyeHeightCm, eye.z));
+  }
+
+  private placeUi(): void {
+    const eye = this.cameraObject.getTransform().getWorldPosition();
+    const fwd = this.horizontalForward();
+    this.levelCard.placeInFront(eye, fwd);
+    this.eyeTestAnswers.placeInFront(eye, fwd);
+    this.summaryCard.placeInFront(eye, fwd);
+  }
+
+  private horizontalForward(): vec3 {
+    const f = this.cameraObject.getTransform().getWorldRotation().multiplyVec3(new vec3(0, 0, -1));
+    const flat = new vec3(f.x, 0, f.z);
+    const len = flat.length;
+    return len > 1e-4 ? flat.uniformScale(1 / len) : new vec3(0, 0, -1);
+  }
+
+  // The camera in the layout frame (x right, z ahead, y = height above the assumed floor).
+  private eyeInLayout(): Eye {
+    const world = this.cameraObject.getTransform().getWorldPosition();
+    const local = this.stageRoot.getTransform().getInvertedWorldTransform().multiplyPoint(world);
+    const p = fromStageLocal(local.x, local.z);
+    return { x: p.x, y: local.y, z: p.z };
+  }
+
+  private toneColor(tone: Tone): vec4 {
+    if (tone === "danger") return this.dangerColor;
+    if (tone === "rising") return this.risingColor;
+    return this.calmColor;
+  }
+
+  private makeSeed(): number {
+    return 1 + Math.floor(Math.random() * 2147483646);
+  }
+
+  // ---------------------------------------------------------------- LEAF surface
+
+  private isSettled(): boolean {
+    return (
+      this.anchored &&
+      this.crowd.isSettled() &&
+      this.floor.isSettled() &&
+      !this.eyeTest.isRevealing()
+    );
+  }
+
+  getTestSnapshot(): BreathingRoomSnapshot {
+    const s = this.state;
+    const mode = s.mode;
+    const inFeel = mode === "feel";
+    const density = inFeel ? s.level().density : s.roundDensity();
+    const ready = this.wired && this.started;
+    const layout = inFeel ? this.feelLayout : null;
+    const cell = inFeel ? this.feelCell : null;
+    let expected = 0;
+    if (ready && inFeel && layout) expected = layout.bodies.length;
+    else if (ready && mode === "eyeTest") expected = this.eyeTest.expectedFigures();
+    return {
+      mode,
+      started: this.anchored,
+      density,
+      tone: density > 0 ? toneFor(density) : "calm",
+      numberText: inFeel ? numberText(density) : "",
+      settled: ready && this.isSettled(),
+      activeFigures: ready ? this.crowd.activeCount() : 0,
+      leavingFigures: ready ? this.crowd.leavingCount() : 0,
+      expectedFigures: expected,
+      countSquareExpected: layout && cell ? bodiesInCell(layout, cell.i, cell.k).length : 0,
+      countSquareMeasured: ready && cell ? this.crowd.countInside(cell.centerX, cell.centerZ, CELL_CM) : 0,
+      tilesShown: ready ? this.floor.tilesShown() : 0,
+      minEyeClearanceCm: ready && this.anchored ? this.crowd.measureMinClearanceCm(this.eyeInLayout()) : NO_FIGURE_CLEARANCE_CM,
+      eyeRound: inFeel ? 0 : s.round + 1,
+      eyeRoundCount: s.roundCount,
+      eyeDensity: inFeel ? 0 : s.roundDensity(),
+      eyePhase: mode === "eyeTest" ? s.phase : "",
+      headsLit: ready ? this.eyeTest.headsLit() : 0,
+      headsTotal: ready ? this.eyeTest.headsTotal() : 0,
+      lastCorrect: s.lastCorrect,
+      score: s.score,
+      cardVisible: this.cardVisible,
+      answersVisible: this.answersVisible,
+      summaryVisible: this.summaryVisible,
+    };
+  }
+
+  // Walks the tree from `obj` and toggles debugDrawEnabled on every collider/body (the UI buttons'
+  // colliders; the crowd has none). Drives the debugColliders @input.
+  private setColliderDebugAll(obj: SceneObject, enable: boolean): void {
+    const c = obj.getComponent("Physics.ColliderComponent") as ColliderComponent | null;
+    if (c) c.debugDrawEnabled = enable;
+    const b = obj.getComponent("Physics.BodyComponent") as ColliderComponent | null;
+    if (b) b.debugDrawEnabled = enable;
+    for (let i = 0; i < obj.getChildrenCount(); i++) {
+      this.setColliderDebugAll(obj.getChild(i), enable);
+    }
+  }
+}
