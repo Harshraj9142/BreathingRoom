@@ -19,7 +19,9 @@ const TORSO_TOP_CM = FIGURE.baseHeightCm - FIGURE.headDiameterCm - FIGURE.neckGa
 const TORSO_RADIUS_CM = FIGURE.widthCm / 2; // 22.5, circumscribes the 45 x 28 footprint ellipse
 
 export const CLEARANCE_MIN_CM = 25; // nearest figure surface to the eye (near-clip comfort)
-export const CLEARANCE_MARGIN_CM = 3;
+// Covers the sway (at most 1 cm) plus the figure mesh's tolerance outside the clearance model
+// (MODEL_TOLERANCE_CM, 2.5 cm), so the real mesh never comes nearer than CLEARANCE_MIN_CM.
+export const CLEARANCE_MARGIN_CM = 4;
 export const COUNT_PROBE_AHEAD_CM = 100; // the count square is the cell about 1 m ahead of the user
 export const MIN_FIGURE_HEIGHT_CM = 110;
 export const HEIGHT_STEP_CM = 2;

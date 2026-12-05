@@ -15,8 +15,20 @@
 // and the 48-variant material cache; splitting it would spread the pool state across files.
 
 import { Layout, Body, fillOrder } from "./CrowdLayout";
-import { FIGURE, Pt, Eye, fromStageLocal, figureClearanceCm } from "./BreathingRoomGeometry";
-import { clamp01, fillDelaysMs, fadeLevel, riseOffsetCm, swayCm, hash01 } from "./BreathingRoomCrowdMotion";
+import { FIGURE, Pt, Eye, fromStageLocal, figureClearanceCm, CLEARANCE_MIN_CM, CLEARANCE_MARGIN_CM } from "./BreathingRoomGeometry";
+import {
+  clamp01,
+  fillDelaysMs,
+  fadeLevel,
+  riseOffsetCm,
+  swayCm,
+  hash01,
+  leanLimitRad,
+  leanReachCm,
+  waveBump,
+  waveFrontX,
+  WAVE_HALF_WIDTH_CM,
+} from "./BreathingRoomCrowdMotion";
 import { FIGURE_LOOKS, getFigureMesh, lodForRank } from "./BreathingRoomFigureMesh";
 import { figureName, MAX_FIGURES, FIGURE_HEAD_START_Y } from "./BreathingRoomSceneContracts";
 
@@ -64,6 +76,10 @@ function widthFor(body: Body): number {
 }
 
 const SWAY_PER_FRAME = 80;
+/** The 6 per m² wave: first push this long after the crowd settles, then again after each pause. */
+const WAVE_FIRST_DELAY_SEC = 7; // after the level's own line has had its 6 s
+const WAVE_PAUSE_SEC = 12;
+const LEAN_AXIS = new vec3(0, 0, 1); // leaning about stage +z by -θ tips the head towards +x (right)
 const ITEM_MS_CAP = 300;
 
 const FREE = 0;
@@ -91,6 +107,18 @@ interface Fig {
   matIdx: number; // variant currently assigned, -1 none
   phase: number;
   period: number;
+  yawRad: number; // facing, about +y
+  leanMaxRad: number; // the wave's lean limit for this figure (0: stands straight)
+  leanRad: number; // lean shown now
+}
+
+interface Wave {
+  eye: Eye;
+  onStart: (() => void) | null;
+  nextSec: number; // when the next push starts (Infinity until the crowd has settled)
+  startSec: number; // when the running push started (-1: none running)
+  startX: number; // the front's start and end, lateral cm in the layout frame
+  endX: number;
 }
 
 @component
@@ -137,6 +165,8 @@ export class BreathingRoomCrowdController extends BaseScriptComponent {
   private meshOk = true; // false once building a figure mesh has failed: logic-only from then on
   private paramWarned = false;
   private veil: CardVeil | null = null;
+  private wave: Wave | null = null;
+  private wavesStarted = 0;
 
   onAwake(): void {
     if (!this.figureMaterial) {
@@ -152,6 +182,7 @@ export class BreathingRoomCrowdController extends BaseScriptComponent {
 
   showCrowd(layout: Layout, heights: number[], user: Pt): void {
     if (!this.variantsBuilt) this.buildVariants();
+    this.stopWave(); // a new crowd stands straight; Main starts a wave for it if it wants one
     const now = getTime();
     this.startLeaving(this.active, user, now);
 
@@ -196,7 +227,10 @@ export class BreathingRoomCrowdController extends BaseScriptComponent {
       f.fromT = 0;
       f.startSec = now + (delays[r - skip] || 0) / 1000;
       f.matIdx = -1;
-      f.tr.setLocalRotation(quat.angleAxis((body.yawDeg * Math.PI) / 180, vec3.up()));
+      f.yawRad = (body.yawDeg * Math.PI) / 180;
+      f.leanMaxRad = 0;
+      f.leanRad = 0;
+      f.tr.setLocalRotation(quat.angleAxis(f.yawRad, vec3.up()));
       const w = widthFor(body); // a little narrower at most: the footprint never grows
       f.tr.setLocalScale(new vec3(w, heightCm / FIGURE.baseHeightCm, w));
       this.pose(f, 0, now); // sunk and invisible until its delay passes
@@ -208,6 +242,7 @@ export class BreathingRoomCrowdController extends BaseScriptComponent {
   }
 
   clearCrowd(animate: boolean): void {
+    this.stopWave();
     if (animate) {
       this.startLeaving(this.active, this.lastUser, getTime());
     } else {
@@ -243,6 +278,45 @@ export class BreathingRoomCrowdController extends BaseScriptComponent {
     this.veil = veil;
     for (const f of this.active) f.veiled = this.isVeiled(f);
     this.applyWindow();
+  }
+
+  /**
+   * The 6 per m² crowd wave (eye null: stop it and stand everyone straight). A sideways push runs
+   * across the settled crowd every so often; each person leans only as far as keeps them
+   * CLEARANCE_MIN_CM + margin from the eye. onStart runs as each push begins (the card's line).
+   * Call after showCrowd: the limits are taken from the crowd shown then.
+   */
+  setWave(eye: Eye | null, onStart: (() => void) | null): void {
+    this.stopWave();
+    if (!eye) return;
+    const limit = CLEARANCE_MIN_CM + CLEARANCE_MARGIN_CM;
+    let minX = Infinity;
+    let maxX = -Infinity;
+    for (const f of this.active) {
+      const rest = figureClearanceCm(eye, { x: f.x, z: f.z }, f.heightCm);
+      f.leanMaxRad = leanLimitRad(rest, limit, f.heightCm);
+      minX = Math.min(minX, f.x);
+      maxX = Math.max(maxX, f.x);
+    }
+    if (!isFinite(minX)) return;
+    this.wave = {
+      eye,
+      onStart,
+      nextSec: Infinity,
+      startSec: -1,
+      startX: minX - WAVE_HALF_WIDTH_CM,
+      endX: maxX + WAVE_HALF_WIDTH_CM,
+    };
+  }
+
+  /** Pushes started since the last setWave (for LEAF). */
+  waveCount(): number {
+    return this.wavesStarted;
+  }
+
+  /** True while a push is crossing the crowd. */
+  isWaving(): boolean {
+    return !!this.wave && this.wave.startSec >= 0;
   }
 
   /** Active figures the card window passes through, up to maxAheadCm (for LEAF and logs). */
@@ -285,7 +359,8 @@ export class BreathingRoomCrowdController extends BaseScriptComponent {
         if (!f.so.enabled) continue;
         const p = f.tr.getLocalPosition();
         const heightCm = f.tr.getLocalScale().y * FIGURE.baseHeightCm;
-        const c = figureClearanceCm(eye, fromStageLocal(p.x, p.z), heightCm);
+        // A leaning figure is measured at its worst: the lean's full reach towards the eye.
+        const c = figureClearanceCm(eye, fromStageLocal(p.x, p.z), heightCm) - leanReachCm(f.leanRad, heightCm);
         if (c < best) best = c;
       }
     }
@@ -332,6 +407,55 @@ export class BreathingRoomCrowdController extends BaseScriptComponent {
         if (f.state === SETTLED) this.place(f, 0, now);
       }
     }
+
+    if (this.wave) this.stepWave(this.wave, now);
+  }
+
+  // ---- Crowd wave ----
+
+  private stepWave(w: Wave, now: number): void {
+    if (w.startSec < 0) {
+      if (!isFinite(w.nextSec)) {
+        if (this.pendingIn === 0 && this.leaving.length === 0) w.nextSec = now + WAVE_FIRST_DELAY_SEC;
+        return;
+      }
+      if (now < w.nextSec) return;
+      w.startSec = now;
+      this.wavesStarted++;
+      if (w.onStart) w.onStart();
+    }
+    const front = waveFrontX(w.startX, now - w.startSec);
+    if (front > w.endX) {
+      this.endWave();
+      w.nextSec = now + WAVE_PAUSE_SEC;
+      return;
+    }
+    for (const f of this.active) {
+      if (f.state !== SETTLED) continue;
+      const lean = f.leanMaxRad * waveBump(f.x, front, WAVE_HALF_WIDTH_CM);
+      if (lean === f.leanRad) continue;
+      this.setLean(f, lean);
+    }
+  }
+
+  private stopWave(): void {
+    this.endWave();
+    this.wave = null;
+    this.wavesStarted = 0;
+  }
+
+  // Stand every leaning figure straight; the wave (if any) waits for its next push.
+  private endWave(): void {
+    if (this.wave) this.wave.startSec = -1;
+    for (const set of [this.active, this.leaving]) {
+      for (const f of set) if (f.leanRad !== 0) this.setLean(f, 0);
+    }
+  }
+
+  private setLean(f: Fig, leanRad: number): void {
+    f.leanRad = leanRad;
+    const yaw = quat.angleAxis(f.yawRad, vec3.up());
+    f.tr.setLocalRotation(leanRad === 0 ? yaw : quat.angleAxis(-leanRad, LEAN_AXIS).multiply(yaw));
   }
 
   // Old set leaves near->far from `user`; figures that never became visible go straight back.
@@ -461,6 +585,9 @@ export class BreathingRoomCrowdController extends BaseScriptComponent {
       matIdx: -1,
       phase: hash01(i),
       period: 3 + 2 * hash01(i + 7919),
+      yawRad: 0,
+      leanMaxRad: 0,
+      leanRad: 0,
     };
     this.pool.push(f);
     return f;

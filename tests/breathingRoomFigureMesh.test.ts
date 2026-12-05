@@ -141,7 +141,8 @@ function outsideModel(x: number, y: number, z: number, s: number): number {
 }
 
 test("within the clearance model's tolerance at the shortest, base and tallest heights", () => {
-  assert.ok(MODEL_TOLERANCE_CM < CLEARANCE_MARGIN_CM, "the tolerance must fit inside capHeights' margin");
+  const maxSwayCm = 1; // BreathingRoomCrowdController swayAmpCm; swayCm never exceeds its amplitude
+  assert.ok(MODEL_TOLERANCE_CM + maxSwayCm <= CLEARANCE_MARGIN_CM, "the tolerance and the sway must fit inside capHeights' margin");
   for (const s of [140 / 170, 1, 190 / 170]) {
     for (const c of all) {
       let worst = 0;

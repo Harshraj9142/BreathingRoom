@@ -9,8 +9,8 @@
 //   - every vertex is inside the 45 x 28 cm footprint ellipse that CrowdLayout keeps apart;
 //   - every vertex is at most MODEL_TOLERANCE_CM (2.5) outside figureClearanceCm's model (head
 //     sphere r = 11 at y = 159, torso cylinder r = 22.5 up to y = 146). Only the neck, the nape and
-//     long hair use that tolerance; capHeights keeps 3 cm of margin (CLEARANCE_MARGIN_CM), so the
-//     real distance from the eye stays at or above the 25 cm minimum.
+//     long hair use that tolerance; capHeights keeps 4 cm of margin (CLEARANCE_MARGIN_CM) for it and
+//     the 1 cm sway, so the real distance from the eye stays at or above the 25 cm minimum.
 // Head region (texture0.x = 1): head and hair. The figure shader lights it in the eye-test reveal.
 // No faces: the crowd is virtual and nobody in it is meant to be anyone.
 // @inputs: none (plain module). buildFigureGeometry() is pure (no Lens globals) so it runs under

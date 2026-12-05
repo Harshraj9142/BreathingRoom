@@ -16,6 +16,11 @@ export const EYE_BANDS_SOURCE = "Source: G. Keith Still";
 export const SUMMARY_TIP = "Count the heads in one square metre.";
 export const SUMMARY_RULE = "Above 4 per m²: stop people coming in.";
 export const SUMMARY_SOURCE = "Source: G. Keith Still";
+// 6 per m² crowd wave. Still: "Even a slight movement gets amplified throughout the crowd"
+// (NPR, "After Astroworld, a crowd scientist explains the deadly dynamics of crowd surges",
+// 10 Nov 2021). No number on this line.
+export const WAVE_LINE = "Packed this tight, one slight push moves everyone.";
+export const WAVE_SOURCE = "Source: G. Keith Still (NPR, 2021)";
 
 // 5 per m² upper limit (PLAN.md section 9).
 const DANGER_SOURCE = "Source: G. Keith Still";

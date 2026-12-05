@@ -21,6 +21,8 @@ import {
   SUMMARY_RULE,
   SUMMARY_SOURCE,
   SUMMARY_TIP,
+  WAVE_LINE,
+  WAVE_SOURCE,
   numberText,
   roundText,
   scoreText,
@@ -255,6 +257,8 @@ export class BreathingRoomMain extends BaseScriptComponent {
     const layout = buildLayout(feelLayoutOptions(d, user, patchCm, this.sessionSeed + d));
     const heights = capHeights(layout.bodies, eye); // keeps every figure >= 25 cm (+3 margin) from the eyes
     this.crowd.showCrowd(layout, heights, user);
+    // 6 per m²: now and then a slight push runs through the crowd, and the card says why it matters.
+    if (level.tone === "danger") this.crowd.setWave(eye, () => this.onCrowdWave(d));
 
     const cell = countCell(layout, user);
     const tiles = tileRects(d, cell.centerX, cell.centerZ);
@@ -270,6 +274,12 @@ export class BreathingRoomMain extends BaseScriptComponent {
 
     this.feelLayout = layout;
     this.feelCell = cell;
+  }
+
+  private onCrowdWave(density: number): void {
+    if (this.state.mode !== "feel" || this.state.level().density !== density) return;
+    this.levelCard.showNote(WAVE_LINE, WAVE_SOURCE);
+    this.levelCard.pulseAccent();
   }
 
   private onTestMyEye(): void {
@@ -453,6 +463,8 @@ export class BreathingRoomMain extends BaseScriptComponent {
       tilesShown: ready ? this.floor.tilesShown() : 0,
       minEyeClearanceCm: ready && this.anchored ? this.crowd.measureMinClearanceCm(this.eyeInLayout()) : NO_FIGURE_CLEARANCE_CM,
       veiledFigures: ready ? this.crowd.veiledCount() : 0,
+      wavesStarted: ready ? this.crowd.waveCount() : 0,
+      waving: ready && this.crowd.isWaving(),
       eyeRound: inFeel ? 0 : s.round + 1,
       eyeRoundCount: s.roundCount,
       eyeDensity: inFeel ? 0 : s.roundDensity(),

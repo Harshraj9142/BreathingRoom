@@ -201,6 +201,25 @@ export class BreathingRoomLevelCardUI extends BaseScriptComponent {
     if (this.mode === "feel" || this.mode === "none") this.applyFeelButtons()
   }
 
+  /**
+   * Feel mode: swap the meaning line and source for a note (the 6 per m² wave), shown at full
+   * strength and faded like the meaning line. Number, accent and buttons stay as they are.
+   */
+  public showNote(line: string, source: string): void {
+    if (this.mode !== "feel") return
+    this.pushedMeaning = line ?? ""
+    this.pushedSource = source ?? ""
+    const ui = this.ui
+    const anim = this.anim
+    if (!ui || !anim) return
+    ui.meaning.text.text = this.pushedMeaning
+    ui.source.text.text = this.pushedSource
+    anim.restartMeaningHold(
+      positiveOr(this.meaningHoldSec, DEFAULT_MEANING_HOLD_SEC),
+      positiveOr(this.meaningFadeSec, DEFAULT_MEANING_FADE_SEC)
+    )
+  }
+
   /** One slow pulse of the accent (number scale, bar alpha, backing edge). Feel mode only. */
   public pulseAccent(): void {
     if (!this.ui || !this.anim || this.mode !== "feel") return

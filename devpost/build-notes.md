@@ -125,6 +125,23 @@ people who look real, so the capsules are now procedural people. They stay facel
 
 `npm test`: 41 of 41. LEAF: 5 of 5.
 
+## Crowd wave at 6 per m² (5 Dec evening)
+
+Seven seconds after the 6 per m² crowd settles, a sideways push crosses it from left to right
+(140 cm/s, a smooth lean bump 90 cm either side of the front, at most 5°), then again after each
+12 s pause. Each person leans only as far as keeps them 25 cm plus the 4 cm margin from the eye:
+a lean of θ moves no point more than the chord 2 r sin(θ/2), so θ is held to the slack
+(`leanLimitRad` in `BreathingRoomCrowdMotion.ts`, Node tests). As the push starts the card's line
+becomes "Packed this tight, one slight push moves everyone." with "Source: G. Keith Still (NPR,
+2021)": Still told NPR (10 Nov 2021, after Astroworld) that "even a slight movement gets
+amplified throughout the crowd". No number on that line. Helbing et al. (2007) put crowd
+turbulence nearer 9 per m², so it is not cited here.
+
+The clearance margin went from 3 to 4 cm: it now covers the 1 cm sway plus the figure mesh's
+2.5 cm tolerance (Node test). LEAF Done2 now waits for the wave and checks the line, the source,
+a real lean (5.0° measured) and the clearance from the live tilt (28.5 cm at worst).
+`npm test`: 45 of 45. LEAF: 5 of 5.
+
 ## Still left
 - [x] The two design calls and the three design notes: done in the design pass above. "1 / m²"
   still has no source line (baseline level, left as is).

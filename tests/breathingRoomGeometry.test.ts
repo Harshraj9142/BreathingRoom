@@ -24,7 +24,7 @@ import type { Body } from "../Assets/Scripts/CrowdLayout.ts";
 const FEEL_DENSITIES = [1, 2, 4, 6];
 const seeds = (n: number) => Array.from({ length: n }, (_, i) => i + 1);
 const near = (a: number, b: number, eps: number) => Math.abs(a - b) <= eps;
-const TARGET_CM = 28; // CLEARANCE_MIN_CM + CLEARANCE_MARGIN_CM
+const TARGET_CM = 29; // CLEARANCE_MIN_CM + CLEARANCE_MARGIN_CM
 // Count-square centre minus the user, per density.
 const COUNT_OFFSET: Record<number, [number, number]> = { 1: [0, 100], 2: [25, 100], 4: [25, 75], 6: [25, 100] };
 // Tile width (x) by depth (z), per density.
@@ -41,7 +41,7 @@ test("toStageLocal flips z, and fromStageLocal undoes it", () => {
 });
 
 test("feel layouts: user takes one slot, nobody overlaps them, count square ahead holds exactly d", () => {
-  assert.equal(TARGET_CM, CLEARANCE_MIN_CM + CLEARANCE_MARGIN_CM, "clearance target is 25 + 3 cm");
+  assert.equal(TARGET_CM, CLEARANCE_MIN_CM + CLEARANCE_MARGIN_CM, "clearance target is 25 + 4 cm");
   const users = [{ x: 0, z: 0 }, { x: 37, z: -12 }, { x: -140, z: 260 }];
   for (const d of FEEL_DENSITIES)
     for (const user of users)

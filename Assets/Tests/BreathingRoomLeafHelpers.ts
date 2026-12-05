@@ -13,6 +13,7 @@ import {findSceneObjectByName, sleep} from "Leaf.lspkg/Utils/common/Utils"
 import {correctAnswer} from "../Scripts/CrowdLayout"
 import type {Answer} from "../Scripts/CrowdLayout"
 import {FIGURE, figureClearanceCm, fromStageLocal} from "../Scripts/BreathingRoomGeometry"
+import {leanReachCm} from "../Scripts/BreathingRoomCrowdMotion"
 import type {Eye} from "../Scripts/BreathingRoomGeometry"
 import {BreathingRoomMain} from "../Scripts/BreathingRoomMain"
 import type {BreathingRoomSnapshot} from "../Scripts/BreathingRoomSceneContracts"
@@ -100,6 +101,7 @@ export interface FigureReading {
   x: number // layout frame, cm (x right, z ahead of the user)
   z: number
   heightCm: number
+  leanRad: number // tilt of the figure's up axis from the stage's up (the crowd wave)
 }
 
 function stageInverse(): mat4 {
@@ -114,11 +116,14 @@ export function enabledFigures(): FigureReading[] {
   if (!stage) throw new Error('Scene object "BreathingRoomStage" not found')
   const inv = stageInverse()
   const stageScaleY = stage.getTransform().getWorldScale().y
+  const stageUp = stage.getTransform().getWorldRotation().multiplyVec3(vec3.up())
   return enabledChildren("CrowdFigures", "Figure_").map((so) => {
     const tr = so.getTransform()
     const p = inv.multiplyPoint(tr.getWorldPosition())
     const l = fromStageLocal(p.x, p.z)
-    return {name: so.name, x: l.x, z: l.z, heightCm: (tr.getWorldScale().y / stageScaleY) * FIGURE.baseHeightCm}
+    const up = tr.getWorldRotation().multiplyVec3(vec3.up())
+    const leanRad = Math.acos(Math.max(-1, Math.min(1, up.dot(stageUp))))
+    return {name: so.name, x: l.x, z: l.z, heightCm: (tr.getWorldScale().y / stageScaleY) * FIGURE.baseHeightCm, leanRad}
   })
 }
 
@@ -131,12 +136,15 @@ export function eyeInLayout(): Eye {
   return {x: l.x, y: p.y, z: l.z}
 }
 
-/** Smallest eye-to-figure clearance over the live transforms (Geometry.figureClearanceCm). */
+/**
+ * Smallest eye-to-figure clearance over the live transforms (Geometry.figureClearanceCm), with a
+ * leaning figure taken at its worst: the lean's full reach straight towards the eye.
+ */
 export function measuredMinClearanceCm(): {cm: number; name: string} {
   const eye = eyeInLayout()
   let best = {cm: 9999, name: ""}
   for (const f of enabledFigures()) {
-    const c = figureClearanceCm(eye, {x: f.x, z: f.z}, f.heightCm)
+    const c = figureClearanceCm(eye, {x: f.x, z: f.z}, f.heightCm) - leanReachCm(f.leanRad, f.heightCm)
     if (c < best.cm) best = {cm: c, name: f.name}
   }
   return best
