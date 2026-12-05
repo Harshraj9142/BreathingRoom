@@ -1,6 +1,3 @@
-# Breathing Room
-node_modules/
-
 # Shipped by Lens Studio
 
 # The lines below are automatically generated and updated by Lens Studio.
@@ -20,6 +17,9 @@ Workspaces/**
 *.lock
 
 # Shipped by Lens Studio
+# Breathing Room
+node_modules/
+
 
 # BEGIN Lens Studio managed Agents-Docs block
 .mcp.json
