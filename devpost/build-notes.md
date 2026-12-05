@@ -71,7 +71,9 @@ Other places the build departs from the brief (accepted by the plan; change with
 
 Harsh picked the recommended option for all three. Captures: `devpost/captures/` (before:
 `feel-6-per-m2.png`, `eye-test-round-1.png`; after: `feel-6-per-m2-veiled.png`,
-`eye-test-round-1-clear.png`, `eye-test-verdict.png`, `summary.png`).
+`eye-test-round-1-clear.png`, `eye-test-verdict.png`, `summary.png`). Later passes replaced
+`feel-6-per-m2.png`, `eye-test-round-1.png`, `eye-test-verdict.png` and `summary.png` with current
+captures; git history has the earlier ones.
 
 1. **Card readable at 6 per m² (veil).** Every figure that stands between the eyes and the card,
    up to 2 m ahead, is drawn as a ghost at 20 % opacity (a fourth material band in
