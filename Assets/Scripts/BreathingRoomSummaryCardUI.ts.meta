@@ -1,0 +1,50 @@
+- !<AssetImportMetadata/65af8c7f-c25b-47d4-9239-042cb1de57a6>
+  ImportedAssetIds:
+    TypeScriptAsset: !<reference> 3967e47e-5113-46c1-a096-a3c517ed8574
+  ImporterName: TypeScriptAssetImporter
+  PrimaryAsset: !<reference> 3967e47e-5113-46c1-a096-a3c517ed8574
+  PackageType: NotAPackage
+  LegacyPackagePolicy: ~
+  ExtraData:
+    {}
+  AssetDataMap:
+    TypeScriptAsset: !<own> d3e97d83-31a4-4d84-98a6-33e9638b9b40
+  DependentFiles:
+    []
+  ImporterSettings: !<AssetImporterSettings>
+    {}
+  CompressionSettings: !<own> 00000000-0000-0000-0000-000000000000
+- !<TypeScriptAssetData/d3e97d83-31a4-4d84-98a6-33e9638b9b40>
+  SvgIcon: ""
+  SetupScript:
+    code: ""
+  Description: ""
+  VersionMajor: 0
+  VersionMinor: 0
+  VersionPatch: 0
+  VersionPrerelease: ""
+  UpdateOrder: 0
+  RunInEditor: false
+  ComponentUid: 54c3d7d8-af65-4732-b8b4-df658ffc16d1
+  ExportUid: 00000000-0000-0000-0000-000000000000
+  PackagePolicy: CanBeUnpacked
+  ScriptInputsHidden:
+    aheadCm: false
+    belowEyeCm: false
+  ScriptTypesHidden:
+    {}
+  ReadMe: !<reference> 00000000-0000-0000-0000-000000000000
+  DeclarationFile: !<reference> 00000000-0000-0000-0000-000000000000
+  Tags:
+    []
+  Attachments:
+    []
+  DefaultScriptInputs:
+    - aheadCm: !<float> 100.000000
+      belowEyeCm: !<float> 20.000000
+  ScriptTypes:
+    -
+      {}
+  InputLines:
+    - // @input float aheadCm = 100
+    - // @input float belowEyeCm = 20

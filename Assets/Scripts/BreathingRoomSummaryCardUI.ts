@@ -1,0 +1,232 @@
+// BreathingRoomSummaryCardUI.ts - the end-of-eye-test summary card (passive view).
+//
+// Renders the score, one tip, the crowd-safety rule and its source exactly as pushed
+// by BreathingRoomMain, and reports one intent: Start again. It holds no domain state
+// and invents no strings beyond its button label. Same pose and size as the level
+// card; Main never shows the two together.
+//
+// Built entirely in onAwake under the scene-authored "SummaryCard" root with the
+// project-local UIKitHelpers (UIKit 4.0.0, InteractionKit 4.0.0, theme System3).
+//
+// SceneObjects LEAF can use (by name):
+//   SummaryCardPanel          the one host that setVisible toggles
+//   SummaryScoreText          Component.Text, e.g. "4 of 5 right"
+//   SummaryTipText            Component.Text
+//   SummaryRuleText           Component.Text (compared exactly)
+//   SummarySourceText         Component.Text
+//   SummaryStartAgainButton   UIKit Button + Interactable, fires onStartAgain
+
+import Event, {PublicApi} from "InteractionKit.lspkg/Utils/Event"
+import {
+  addButtonCell,
+  addTextCell,
+  buildPanelShell,
+  FlexAlignSelf,
+  IconLayout,
+  placeFacingEye,
+  positiveOr,
+  TEXT_PRIMARY,
+  TEXT_SECONDARY,
+  TYPE
+} from "./UIKitHelpers"
+
+const DEFAULT_AHEAD_CM = 100
+const DEFAULT_BELOW_EYE_CM = 20
+
+// Panel geometry in cm. Column height check:
+// 1.2 + 6 + 0.6 + 5.8 + 0.6 + 5.8 + 0.6 + 1.8 + 0.6 + 6.5 + 1.2 = 30.7 <= 31.
+const PANEL_W = 40
+const PANEL_H = 31
+const PAD_X = 1.6
+const PAD_Y = 1.2
+const GAP = 0.6
+const INNER_W = PANEL_W - 2 * PAD_X // 36.8
+
+const SCORE_EM = 5.0
+const SCORE_H = 6.0 // one line: 5.0 em * 1.2
+const TWO_LINE_H = 5.8 // two lines: 2 * 2.4 em * 1.2 = 5.76
+const SOURCE_H = 1.8 // one line: 1.4 em * 1.2 = 1.68
+const BUTTON_W = 20
+const BUTTON_H = 6.5
+const BUTTON_ICON_CM = 2.4
+const START_AGAIN_LABEL = "Start again"
+
+interface SummaryContent {
+  score: string
+  tip: string
+  rule: string
+  source: string
+}
+
+@component
+export class BreathingRoomSummaryCardUI extends BaseScriptComponent {
+  @input
+  aheadCm: number = 100
+
+  @input
+  belowEyeCm: number = 20
+
+  private readonly startAgainEvent = new Event<void>()
+  /** Fired when the user presses "Start again". No argument. */
+  public readonly onStartAgain: PublicApi<void> = this.startAgainEvent.publicApi()
+
+  // Built tree (null until onAwake has run).
+  private host: SceneObject | null = null
+  private scoreText: Text | null = null
+  private tipText: Text | null = null
+  private ruleText: Text | null = null
+  private sourceText: Text | null = null
+
+  // Requested state, buffered so any public call is safe before the build.
+  private visible: boolean = false
+  private content: SummaryContent | null = null
+
+  onAwake(): void {
+    this.build()
+    this.applyState()
+  }
+
+  // ─── Public API ───────────────────────────────────────────────────────────
+
+  /** Pose the card ahead of and below the eye, facing it. Never changes visibility. */
+  placeInFront(eye: vec3, forward: vec3): void {
+    placeFacingEye(
+      this.sceneObject,
+      eye,
+      forward,
+      positiveOr(this.aheadCm, DEFAULT_AHEAD_CM),
+      positiveOr(this.belowEyeCm, DEFAULT_BELOW_EYE_CM)
+    )
+  }
+
+  /** Show or hide the whole card (backing + content) by toggling its one host. */
+  setVisible(visible: boolean): void {
+    this.visible = visible
+    this.applyVisible()
+  }
+
+  /** Set the four texts exactly as given and make the card visible. */
+  showSummary(scoreText: string, tip: string, rule: string, source: string): void {
+    this.content = {score: scoreText, tip: tip, rule: rule, source: source}
+    this.visible = true
+    this.applyState()
+  }
+
+  // ─── Build ────────────────────────────────────────────────────────────────
+
+  private build(): void {
+    if (this.host) return
+
+    const replayIcon = this.loadReplayIcon()
+
+    const shell = buildPanelShell(this.sceneObject, "SummaryCardPanel", PANEL_W, PANEL_H, {
+      padX: PAD_X,
+      padY: PAD_Y,
+      gap: GAP
+    })
+    const column = shell.content
+
+    this.scoreText = addTextCell(column, "SummaryScoreText", {
+      text: "",
+      emCm: SCORE_EM,
+      weight: TYPE.boldWeight,
+      color: TEXT_PRIMARY,
+      widthCm: INNER_W,
+      heightCm: SCORE_H,
+      hAlign: "center",
+      vAlign: "center",
+      overflow: "shrink",
+      order: 0
+    }).text
+
+    this.tipText = addTextCell(column, "SummaryTipText", {
+      text: "",
+      emCm: TYPE.bodyEmCm,
+      color: TEXT_PRIMARY,
+      widthCm: INNER_W,
+      heightCm: TWO_LINE_H,
+      hAlign: "center",
+      vAlign: "top",
+      overflow: "wrap",
+      order: 1
+    }).text
+
+    this.ruleText = addTextCell(column, "SummaryRuleText", {
+      text: "",
+      emCm: TYPE.bodyEmCm,
+      weight: TYPE.boldWeight,
+      color: TEXT_PRIMARY,
+      widthCm: INNER_W,
+      heightCm: TWO_LINE_H,
+      hAlign: "center",
+      vAlign: "top",
+      overflow: "wrap",
+      order: 2
+    }).text
+
+    this.sourceText = addTextCell(column, "SummarySourceText", {
+      text: "",
+      emCm: TYPE.sourceEmCm,
+      color: TEXT_SECONDARY,
+      widthCm: INNER_W,
+      heightCm: SOURCE_H,
+      hAlign: "center",
+      vAlign: "top",
+      overflow: "wrap",
+      order: 3,
+      grow: 1
+    }).text
+
+    // Primary action on the lower edge, centred on the column's cross axis.
+    addButtonCell(column, "SummaryStartAgainButton", {
+      label: START_AGAIN_LABEL,
+      icon: replayIcon,
+      widthCm: BUTTON_W,
+      heightCm: BUTTON_H,
+      style: "Primary",
+      labelEmCm: TYPE.labelEmCm,
+      iconCm: BUTTON_ICON_CM,
+      iconLayout: IconLayout.Left,
+      order: 4,
+      alignSelf: FlexAlignSelf.Center,
+      onPress: () => this.startAgainEvent.invoke()
+    })
+
+    this.host = shell.host
+    // Starts hidden; applyState() then applies any visibility requested before the build.
+    this.host.enabled = false
+  }
+
+  /** The replay icon from the icon-selector path, or null (label-only button). */
+  private loadReplayIcon(): Texture | null {
+    let icon: Texture | null = null
+    try {
+      icon = requireAsset("../Icons/replay.png") as Texture
+    } catch (e) {
+      icon = null
+    }
+    if (!icon) {
+      print("BreathingRoomSummaryCardUI: replay icon did not load; Start again shows its label only")
+    }
+    return icon
+  }
+
+  // ─── State application ────────────────────────────────────────────────────
+
+  private applyState(): void {
+    if (!this.host) return
+    const c = this.content
+    if (c) {
+      if (this.scoreText) this.scoreText.text = c.score ?? ""
+      if (this.tipText) this.tipText.text = c.tip ?? ""
+      if (this.ruleText) this.ruleText.text = c.rule ?? ""
+      if (this.sourceText) this.sourceText.text = c.source ?? ""
+    }
+    this.applyVisible()
+  }
+
+  private applyVisible(): void {
+    if (!this.host) return
+    this.host.enabled = this.visible
+  }
+}

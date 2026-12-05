@@ -1,0 +1,50 @@
+- !<AssetImportMetadata/fe3a1dd5-5833-4929-bc42-89a849b26cea>
+  ImportedAssetIds:
+    TypeScriptAsset: !<reference> bd744179-d63c-4510-94f5-f3800111a9ac
+  ImporterName: TypeScriptAssetImporter
+  PrimaryAsset: !<reference> bd744179-d63c-4510-94f5-f3800111a9ac
+  PackageType: NotAPackage
+  LegacyPackagePolicy: ~
+  ExtraData:
+    {}
+  AssetDataMap:
+    TypeScriptAsset: !<own> 23f4aace-cc4f-4b20-870d-7f703bb60b64
+  DependentFiles:
+    []
+  ImporterSettings: !<AssetImporterSettings>
+    {}
+  CompressionSettings: !<own> 00000000-0000-0000-0000-000000000000
+- !<TypeScriptAssetData/23f4aace-cc4f-4b20-870d-7f703bb60b64>
+  SvgIcon: ""
+  SetupScript:
+    code: ""
+  Description: ""
+  VersionMajor: 0
+  VersionMinor: 0
+  VersionPatch: 0
+  VersionPrerelease: ""
+  UpdateOrder: 0
+  RunInEditor: false
+  ComponentUid: 6cf9d294-f8a7-43b8-8ed4-368552279621
+  ExportUid: 00000000-0000-0000-0000-000000000000
+  PackagePolicy: CanBeUnpacked
+  ScriptInputsHidden:
+    aheadCm: false
+    belowEyeCm: false
+  ScriptTypesHidden:
+    {}
+  ReadMe: !<reference> 00000000-0000-0000-0000-000000000000
+  DeclarationFile: !<reference> 00000000-0000-0000-0000-000000000000
+  Tags:
+    []
+  Attachments:
+    []
+  DefaultScriptInputs:
+    - aheadCm: !<float> 0.000000
+      belowEyeCm: !<float> 0.000000
+  ScriptTypes:
+    -
+      {}
+  InputLines:
+    - '// @input float aheadCm {"hint":"Distance ahead of the eye, cm (unset or 0 = 80)"}'
+    - '// @input float belowEyeCm {"hint":"Distance below the eye, cm (unset or 0 = 25)"}'

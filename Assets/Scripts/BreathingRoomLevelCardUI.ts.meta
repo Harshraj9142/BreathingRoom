@@ -1,0 +1,62 @@
+- !<AssetImportMetadata/4ae5f60e-391c-43c0-9199-ac79fba7ef0a>
+  ImportedAssetIds:
+    TypeScriptAsset: !<reference> 72c58e0e-7604-4c79-b817-ad354ffeee6f
+  ImporterName: TypeScriptAssetImporter
+  PrimaryAsset: !<reference> 72c58e0e-7604-4c79-b817-ad354ffeee6f
+  PackageType: NotAPackage
+  LegacyPackagePolicy: ~
+  ExtraData:
+    {}
+  AssetDataMap:
+    TypeScriptAsset: !<own> 6a091cbc-0edc-4336-9a25-d1ba81abc201
+  DependentFiles:
+    []
+  ImporterSettings: !<AssetImporterSettings>
+    {}
+  CompressionSettings: !<own> 00000000-0000-0000-0000-000000000000
+- !<TypeScriptAssetData/6a091cbc-0edc-4336-9a25-d1ba81abc201>
+  SvgIcon: ""
+  SetupScript:
+    code: ""
+  Description: ""
+  VersionMajor: 0
+  VersionMinor: 0
+  VersionPatch: 0
+  VersionPrerelease: ""
+  UpdateOrder: 0
+  RunInEditor: false
+  ComponentUid: 7edd03a6-65a6-4dbe-8f02-6126e00bf211
+  ExportUid: 00000000-0000-0000-0000-000000000000
+  PackagePolicy: CanBeUnpacked
+  ScriptInputsHidden:
+    aheadCm: false
+    belowEyeCm: false
+    colorTransitionMs: false
+    meaningFadeSec: false
+    meaningHoldSec: false
+    pulseSec: false
+  ScriptTypesHidden:
+    {}
+  ReadMe: !<reference> 00000000-0000-0000-0000-000000000000
+  DeclarationFile: !<reference> 00000000-0000-0000-0000-000000000000
+  Tags:
+    []
+  Attachments:
+    []
+  DefaultScriptInputs:
+    - aheadCm: !<float> 0.000000
+      belowEyeCm: !<float> 0.000000
+      meaningHoldSec: !<float> 0.000000
+      colorTransitionMs: !<float> 0.000000
+      meaningFadeSec: !<float> 0.000000
+      pulseSec: !<float> 0.000000
+  ScriptTypes:
+    -
+      {}
+  InputLines:
+    - '// @input float aheadCm {"hint":"Distance ahead of the eye (horizontal), cm"}'
+    - '// @input float belowEyeCm {"hint":"Card centre below eye height, cm"}'
+    - '// @input float meaningHoldSec {"hint":"Seconds the meaning line stays at full opacity before it fades"}'
+    - '// @input float colorTransitionMs {"hint":"Accent colour transition, milliseconds"}'
+    - '// @input float meaningFadeSec {"hint":"Meaning line fade-out duration, seconds"}'
+    - '// @input float pulseSec {"hint":"Duration of the single slow accent pulse, seconds"}'
