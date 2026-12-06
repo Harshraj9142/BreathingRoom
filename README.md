@@ -143,7 +143,9 @@ to run the Node tests.
 
 ### Demo video
 
-_Link added at submission._
+[![Breathing Room demo video](https://img.youtube.com/vi/5QwdzfxbmLs/maxresdefault.jpg)](https://youtu.be/5QwdzfxbmLs)
+
+**[Watch the 2:55 demo on YouTube](https://youtu.be/5QwdzfxbmLs)**. It was recorded in the Lens Studio preview (Snap Spectacles, SPECS 27 simulation).
 
 ---
 
