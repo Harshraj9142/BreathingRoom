@@ -12,7 +12,7 @@ square metre, then **trains your eye** to judge crowd density from the outside.
 [![TypeScript](https://img.shields.io/badge/TypeScript-Lens%20scripts-3178C6?style=flat-square&logo=typescript&logoColor=white)](Assets/Scripts)
 [![Node tests](https://img.shields.io/badge/Node%20tests-55%20passing-2EA44F?style=flat-square&logo=nodedotjs&logoColor=white)](tests)
 [![LEAF tests](https://img.shields.io/badge/LEAF%20tests-5%20of%205%20pass-2EA44F?style=flat-square)](Assets/Tests)
-[![Web version](https://img.shields.io/badge/Web-three.js%20%C2%B7%20Vite-000000?style=flat-square&logo=vercel&logoColor=white)](#try-it-in-your-browser)
+[![Web version](https://img.shields.io/badge/Web-three.js%20%C2%B7%20Vite-000000?style=flat-square&logo=vercel&logoColor=white)](https://breathing-room-web.vercel.app)
 [![Learn AR with SPECS](https://img.shields.io/badge/Devpost-Learn%20AR%20with%20SPECS-003E54?style=flat-square&logo=devpost&logoColor=white)](https://devpost.com/)
 
 <img src="docs/screenshots/feel-6-per-m2.webp" alt="Standing inside a crowd at 6 people per square metre; the level card reads 6 per m² in red" width="640">
@@ -148,6 +148,8 @@ _Link added at submission._
 ---
 
 ## Try it in your browser
+
+**Live: [breathing-room-web.vercel.app](https://breathing-room-web.vercel.app)**
 
 No Spectacles? The repository also holds a **website** ([`web/`](web)) with a browser version of the
 Lens. It does not copy the Lens's logic: it **imports the same TypeScript** from
